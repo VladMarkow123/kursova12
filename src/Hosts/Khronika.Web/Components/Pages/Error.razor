@@ -1,0 +1,22 @@
+@page "/Error"
+@using System.Diagnostics
+
+<PageTitle>Помилка · Хроніка</PageTitle>
+
+<div class="page">
+    <EmptyState Title="Щось пішло не так" Text="Сталася помилка під час обробки запиту. Спробуйте ще раз за хвилину.">
+        <a class="btn" href="./">На огляд</a>
+    </EmptyState>
+    @if (ShowRequestId)
+    {
+        <details class="meta" style="margin-top:var(--s4)"><summary>Технічні деталі</summary><code>@RequestId</code></details>
+    }
+</div>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+    private string? RequestId { get; set; }
+    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
+
+    protected override void OnInitialized() => RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

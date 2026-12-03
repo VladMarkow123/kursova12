@@ -1,0 +1,92 @@
+﻿@inherits LayoutComponentBase
+@inject NavigationManager Nav
+@inject AnalysisCoordinator Coordinator
+@inject KhronikaOptions Options
+
+<a class="skip-link" href="@SkipHref">Перейти до змісту</a>
+
+<header class="header">
+    <div class="header__inner">
+        <a class="brand" href="@PeriodQuery" aria-label="Хроніка — на головну">
+            <span class="brand__dot" aria-hidden="true"></span>Хроніка
+        </a>
+
+        <nav class="nav" id="main-nav" aria-label="Основна навігація">
+            <NavLink href="@PeriodQuery" Match="NavLinkMatch.All">Огляд</NavLink>
+            <NavLink href="@($"topics{PeriodSuffix}")">Теми</NavLink>
+            <NavLink href="search">Пошук</NavLink>
+            <NavLink href="sources">Джерела</NavLink>
+            <NavLink href="lab">Лабораторія</NavLink>
+        </nav>
+
+        <div class="header__tools">
+            <form class="search-box" action="search" method="get" role="search">
+                <Icon Name="search" />
+                <label class="sr-only" for="q-head">Пошук за змістом</label>
+                <input id="q-head" type="search" name="q" placeholder="Пошук…   /" autocomplete="off" />
+            </form>
+
+            @if (ShowPeriod)
+            {
+                <div class="segmented" role="group" aria-label="Період">
+                    @foreach (var p in new[] { Period.Day, Period.ThreeDays, Period.Week })
+                    {
+                        <a href="@WithPeriod(p)" class="@(p == CurrentPeriod ? "on" : "")" aria-current="@(p == CurrentPeriod ? "true" : null)" title="@p.Label()">@p.Code()</a>
+                    }
+                </div>
+            }
+
+            <button type="button" class="icon-btn" data-theme-toggle aria-label="Тема: системна" title="Тема: системна">
+                <span data-theme-icon="system"><Icon Name="system" /></span>
+                <span data-theme-icon="light" hidden><Icon Name="sun" /></span>
+                <span data-theme-icon="dark" hidden><Icon Name="moon" /></span>
+            </button>
+            <a class="icon-btn" href="settings" aria-label="Налаштування" title="Налаштування"><Icon Name="settings" /></a>
+            <button type="button" class="icon-btn menu-toggle" data-menu-toggle aria-controls="main-nav" aria-expanded="false" aria-label="Меню">
+                <Icon Name="menu" />
+            </button>
+        </div>
+    </div>
+</header>
+
+<main id="content" tabindex="-1">
+    @Body
+</main>
+
+<footer class="footer">
+    <span>
+        Дані: @(Options.DataSource == DataSourceMode.Fixtures ? "тестовий синтетичний набір" : "RSS українських медіа")
+        @if (Coordinator.Current?.Active is { } active)
+        {
+            <span> · Конвеєр: <a href="lab">@active.Definition.Name</a></span>
+        }
+    </span>
+    <span>Хроніка 2.0 · курсова робота</span>
+</footer>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Сталася непередбачена помилка.
+    <a href="." class="reload">Перезавантажити</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    private string Path => Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0];
+    private string SkipHref => $"{Path}#content";
+
+    private Period CurrentPeriod
+    {
+        get
+        {
+            var query = new Uri(Nav.Uri).Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries);
+            var value = query.Select(q => q.Split('=')).FirstOrDefault(kv => kv[0] == "period")?.ElementAtOrDefault(1);
+            return PeriodExtensions.Parse(value);
+        }
+    }
+
+    private bool ShowPeriod => Path.Length == 0 || Path.StartsWith("topics", StringComparison.Ordinal);
+    private string PeriodSuffix => CurrentPeriod == Period.Day ? "" : $"?period={CurrentPeriod.Code()}";
+    private string PeriodQuery => "./" + PeriodSuffix;
+
+    private string WithPeriod(Period p) => Nav.GetUriWithQueryParameter("period", p == Period.Day ? null : p.Code());
+}

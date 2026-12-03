@@ -1,0 +1,123 @@
+@page "/lab/annotate"
+@rendermode InteractiveServer
+@using Khronika.Application.Annotation
+@using Khronika.Application.Ports
+@using Khronika.Domain.Text
+@inject AnnotationService Annotation
+@inject IClock Clock
+
+<PageTitle>Розмітка · Хроніка</PageTitle>
+
+<div class="page" style="max-width:1100px">
+    <nav class="crumbs" aria-label="Шлях"><a href="lab">Лабораторія</a><span aria-hidden="true">›</span><span aria-current="page">Розмітка</span></nav>
+    <div class="page-head" style="margin-bottom:var(--s3)">
+        <div>
+            <h1>Розмітка пар</h1>
+            <p class="meta">Чи описують ці дві новини одну й ту саму подію?</p>
+        </div>
+        @if (_progress is not null)
+        {
+            <div class="page-head__meta meta num" aria-live="polite">
+                @Fmt.N(_progress.Done) / @Fmt.N(_progress.Target) · однакових @_progress.Same · різних @_progress.Different · ? @_progress.Unsure
+            </div>
+        }
+    </div>
+    @if (_progress is not null)
+    {
+        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="@_progress.Target" aria-valuenow="@_progress.Done" aria-label="Прогрес розмітки">
+            <div style="width:@(Math.Min(100, _progress.Done * 100.0 / _progress.Target).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+        </div>
+    }
+
+    <details class="meta" style="margin:var(--s4) 0">
+        <summary>Правила розмітки</summary>
+        <ul>
+            <li><strong>Одна подія</strong> — та сама дія чи факт, те саме місце, проміжок до доби. Уточнення («кількість поранених зросла») — та сама подія.</li>
+            <li><strong>Різні</strong> — реакція іншого суб'єкта («МЗС засудило удар»), інший день, інше місце — навіть якщо тема одна.</li>
+            <li><strong>Не впевнений</strong> — коли з тексту неможливо вирішити.</li>
+        </ul>
+    </details>
+
+    @if (_task is null)
+    {
+        <EmptyState Title="Пари закінчились" Text="Усі пари-кандидати поточних даних розмічено. Нові з'являться після наступного збору новин." />
+    }
+    else
+    {
+        <div class="pair" aria-live="polite">
+            @foreach (var a in new[] { _task.A, _task.B })
+            {
+                <article class="pair__card">
+                    <div class="meta">@a.SourceName · @Fmt.DayTime(a.PublishedAt)</div>
+                    <h3>@Highlight(a.Title)</h3>
+                    <p>@Highlight(a.Lead)</p>
+                </article>
+            }
+        </div>
+        <p class="meta" style="text-align:center;margin-top:var(--s3)">
+            Схожість моделі: <span class="num">@Fmt.N(_task.Similarity, 2)</span>
+            @if (_task.SharedNumbers.Count > 0) { <span> · спільні числа: @string.Join(", ", _task.SharedNumbers)</span> }
+        </p>
+
+        <div class="actions">
+            <button class="btn btn--primary" data-hotkey="j" @onclick="() => SaveAsync(PairLabel.Same)"><span class="kbd">J</span> Одна подія</button>
+            <button class="btn" data-hotkey="k" @onclick="() => SaveAsync(PairLabel.Different)"><span class="kbd">K</span> Різні</button>
+            <button class="btn" data-hotkey="l" @onclick="() => SaveAsync(PairLabel.Unsure)"><span class="kbd">L</span> Не впевнений</button>
+            <button class="btn" data-hotkey="backspace" @onclick="UndoAsync" disabled="@(_history.Count == 0)"><span class="kbd">⌫</span> Назад</button>
+            <button class="btn" data-hotkey="s" @onclick="SkipAsync"><span class="kbd">S</span> Пропустити</button>
+        </div>
+    }
+</div>
+
+@code {
+    private AnnotationTask? _task;
+    private AnnotationProgress? _progress;
+    private readonly Stack<(string A, string B)> _history = new();
+    private HashSet<string> _shared = [];
+    private int _skip;
+
+    protected override async Task OnInitializedAsync() => await NextAsync();
+
+    private async Task NextAsync()
+    {
+        _progress = await Annotation.ProgressAsync(CancellationToken.None);
+        _task = await Annotation.NextAsync(_skip, CancellationToken.None);
+        _shared = _task?.SharedTerms.ToHashSet() ?? [];
+        foreach (var n in _task?.SharedNumbers ?? []) _shared.Add(n);
+    }
+
+    private async Task SaveAsync(PairLabel label)
+    {
+        if (_task is null) return;
+        await Annotation.SaveAsync(_task.A.Id, _task.B.Id, label, Clock.Now, CancellationToken.None);
+        _history.Push((_task.A.Id, _task.B.Id));
+        await NextAsync();
+    }
+
+    private async Task UndoAsync()
+    {
+        if (_history.Count == 0) return;
+        var (a, b) = _history.Pop();
+        await Annotation.UndoAsync(a, b, CancellationToken.None);
+        _skip = 0;
+        await NextAsync();
+    }
+
+    private async Task SkipAsync()
+    {
+        _skip++;
+        await NextAsync();
+    }
+
+    /// <summary>Підсвічування спільних слів і чисел (допомагає рішенню, docs/05 §5.4.8).</summary>
+    private RenderFragment Highlight(string text) => __builder =>
+    {
+        foreach (var token in System.Text.RegularExpressions.Regex.Split(text, @"(\s+)"))
+        {
+            var core = token.Trim('.', ',', ':', ';', '«', '»', '"', '!', '?', '(', ')');
+            var hit = core.Length > 0 && (_shared.Contains(TextNormalizer.Stem(TextNormalizer.Normalize(core).Trim())) ||
+                                          _shared.Contains(core.Replace(',', '.')));
+            if (hit) { <mark>@token</mark> } else { @token }
+        }
+    };
+}

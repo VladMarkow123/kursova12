@@ -1,0 +1,121 @@
+@page "/topics"
+@inject NewsQueries Queries
+
+<PageTitle>Теми · Хроніка</PageTitle>
+
+<div class="page">
+    <div class="page-head">
+        <div>
+            <h1>Теми</h1>
+            <p class="meta">@Fmt.N(_filtered.Count) @Fmt.Plural(_filtered.Count, "тема", "теми", "тем") за @Period.Label()</p>
+        </div>
+        <form method="get" class="row" role="search" style="gap:var(--s2)">
+            @if (Period != Period.Day) { <input type="hidden" name="period" value="@Period.Code()" /> }
+            <label class="sr-only" for="topic-filter">Фільтр за назвою</label>
+            <input id="topic-filter" class="search-box" style="width:220px;display:flex" name="q" value="@Q" placeholder="Фільтр за назвою" />
+        </form>
+    </div>
+
+    <div class="row" style="margin-bottom:var(--s4);flex-wrap:wrap">
+        <div class="segmented" role="group" aria-label="Статус тренду">
+            @foreach (var (code, label) in Statuses)
+            {
+                <a href="@Link(status: code)" class="@(code == (Status ?? "") ? "on" : "")">@label</a>
+            }
+        </div>
+    </div>
+
+    @if (_filtered.Count == 0)
+    {
+        <EmptyState Title="Нічого не знайдено" Text="Змініть фільтр або період.">
+            <a class="btn" href="topics">Скинути фільтри</a>
+        </EmptyState>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">Тема</th>
+                        <th scope="col">Тренд</th>
+                        <th scope="col" class="r"><a href="@Link(sort: "count")">Публікації@(Sort is null or "count" ? " ↓" : "")</a></th>
+                        <th scope="col" class="r">Джерела</th>
+                        <th scope="col">Тональність</th>
+                        <th scope="col">48 год</th>
+                        <th scope="col" class="r"><a href="@Link(sort: "fresh")">Активність@(Sort == "fresh" ? " ↓" : "")</a></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in _filtered)
+                    {
+                        <tr>
+                            <td>
+                                <div class="media-row">
+                                    <Thumb Url="@t.ImageUrl" />
+                                    <div>
+                                        <a href="@($"topics/{Uri.EscapeDataString(t.Id)}{PeriodQuery}")" style="font-weight:500">@t.Title</a>
+                                        @if (t.SubtopicCount > 0) { <span class="meta"> · @t.SubtopicCount @Fmt.Plural(t.SubtopicCount, "підтема", "підтеми", "підтем")</span> }
+                                        <div class="meta">@string.Join(" · ", t.Keywords.Take(4))</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td><TrendBadge Trend="t.Trend" /></td>
+                            <td class="r">@Fmt.N(t.ArticleCount)</td>
+                            <td class="r">@t.SourceCount</td>
+                            <td><SentimentScale Value="t.Sentiment" /></td>
+                            <td><Sparkline Values="t.Sparkline" Up="@(t.Trend.Status is TrendStatus.Rising or TrendStatus.New or TrendStatus.Revived)" /></td>
+                            <td class="r meta">@Fmt.DayTime(t.LastActiveAt)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "period")] public string? PeriodCode { get; set; }
+    [SupplyParameterFromQuery(Name = "status")] public string? Status { get; set; }
+    [SupplyParameterFromQuery(Name = "sort")] public string? Sort { get; set; }
+    [SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
+
+    private static readonly (string Code, string Label)[] Statuses =
+        [("", "Усі"), ("rising", "Ростуть"), ("new", "Нові"), ("peak", "Пік"), ("fading", "Згасають"), ("stable", "Стабільні")];
+
+    private List<TopicSummary> _filtered = [];
+    private Period Period => PeriodExtensions.Parse(PeriodCode);
+    private string PeriodQuery => Period == Period.Day ? "" : $"?period={Period.Code()}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var all = await Queries.GetTopicsAsync(Period, null, CancellationToken.None);
+        IEnumerable<TopicSummary> q = all;
+        if (!string.IsNullOrEmpty(Status))
+            q = q.Where(t => Status switch
+            {
+                "rising" => t.Trend.Status is TrendStatus.Rising or TrendStatus.Revived,
+                "new" => t.Trend.Status == TrendStatus.New,
+                "peak" => t.Trend.Status == TrendStatus.Peak,
+                "fading" => t.Trend.Status == TrendStatus.Fading,
+                "stable" => t.Trend.Status == TrendStatus.Stable,
+                _ => true,
+            });
+        if (!string.IsNullOrWhiteSpace(Q))
+            q = q.Where(t => t.Title.Contains(Q, StringComparison.CurrentCultureIgnoreCase) ||
+                             t.Keywords.Any(k => k.Contains(Q, StringComparison.CurrentCultureIgnoreCase)));
+        _filtered = (Sort == "fresh" ? q.OrderByDescending(t => t.LastActiveAt) : q.OrderByDescending(t => t.ArticleCount)).ToList();
+    }
+
+    private string Link(string? status = null, string? sort = null)
+    {
+        var parts = new List<string>();
+        if (Period != Period.Day) parts.Add($"period={Period.Code()}");
+        var st = status ?? Status;
+        if (!string.IsNullOrEmpty(st)) parts.Add($"status={st}");
+        var so = sort ?? Sort;
+        if (!string.IsNullOrEmpty(so) && so != "count") parts.Add($"sort={so}");
+        if (!string.IsNullOrWhiteSpace(Q)) parts.Add($"q={Uri.EscapeDataString(Q)}");
+        return "topics" + (parts.Count == 0 ? "" : "?" + string.Join("&", parts));
+    }
+}

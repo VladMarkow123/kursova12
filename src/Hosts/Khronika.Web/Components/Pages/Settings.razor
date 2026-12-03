@@ -1,0 +1,130 @@
+@page "/settings"
+@rendermode InteractiveServer
+@using Khronika.Application.Ports
+@inject IArticleStore Store
+@inject KhronikaOptions Options
+@inject AnalysisCoordinator Coordinator
+@inject Khronika.Application.Ingestion.BackfillService Backfill
+
+<PageTitle>Налаштування · Хроніка</PageTitle>
+
+<div class="page" style="max-width:880px">
+    <h1>Налаштування</h1>
+
+    <section class="section" aria-labelledby="theme-title">
+        <h2 id="theme-title">Тема оформлення</h2>
+        <fieldset style="border:0;padding:0;margin:var(--s3) 0 0">
+            <legend class="sr-only">Тема оформлення</legend>
+            <div class="segmented">
+                @foreach (var (value, label) in new[] { ("system", "Системна"), ("light", "Світла"), ("dark", "Темна") })
+                {
+                    <label style="padding:4px 12px;cursor:pointer"><input type="radio" name="theme" value="@value" style="margin-right:6px" />@label</label>
+                }
+            </div>
+        </fieldset>
+    </section>
+
+    <section class="section" aria-labelledby="data-title">
+        <h2 id="data-title">Дані й аналіз</h2>
+        <ul class="list" style="margin-top:var(--s3)">
+            <li><div class="list-row" style="grid-template-columns:220px 1fr"><span class="muted">Джерело даних</span><span>@(Options.DataSource == DataSourceMode.Fixtures ? "Тестовий синтетичний набір" : "RSS українських медіа")</span></div></li>
+            <li><div class="list-row" style="grid-template-columns:220px 1fr"><span class="muted">Активний конвеєр</span><span>@(Coordinator.Current?.Active?.Definition.Name ?? "—")</span></div></li>
+            <li><div class="list-row" style="grid-template-columns:220px 1fr"><span class="muted">Перерахунок тем</span><span>кожні @Options.RefreshMinutes хв</span></div></li>
+            <li><div class="list-row" style="grid-template-columns:220px 1fr"><span class="muted">Збір RSS</span><span>@(Options.DataSource == DataSourceMode.Rss ? $"кожні {Options.FetchMinutes} хв" : "вимкнено в режимі тестових даних")</span></div></li>
+        </ul>
+        <p class="meta" style="margin-top:var(--s3)">Режим даних задається в <code>appsettings.json</code> (розділ <code>Khronika</code>) або профілем запуску <code>rss</code>. Активний конвеєр можна змінити в <a href="lab#active" style="color:var(--accent)">Лабораторії</a>.</p>
+        <div class="row" style="margin-top:var(--s3);flex-wrap:wrap">
+            <button class="btn" @onclick="RebuildAsync" disabled="@_busy">@(_busy ? "Перераховується…" : "Перерахувати зараз")</button>
+            @if (Options.DataSource == DataSourceMode.Rss)
+            {
+                <button class="btn" @onclick="BackfillAsync" disabled="@_busy" title="Архівні знімки стрічок (Wayback Machine) і посторінковий RSS">Заповнити історію за тиждень</button>
+            }
+        </div>
+        @if (_backfillStatus is not null) { <p class="meta" style="margin-top:var(--s2)" role="status">@_backfillStatus</p> }
+    </section>
+
+    <section class="section" aria-labelledby="src-title">
+        <h2 id="src-title">Джерела</h2>
+        <ul class="list" style="margin-top:var(--s3)">
+            @foreach (var s in _sources)
+            {
+                <li>
+                    <label class="list-row" style="grid-template-columns:auto 1fr auto;cursor:pointer">
+                        <input type="checkbox" checked="@s.IsEnabled" @onchange="e => ToggleAsync(s, (bool)e.Value!)" />
+                        <span>@s.Name <span class="meta" style="display:block">@s.FeedUrl</span></span>
+                        <span class="meta">@(s.IsEnabled ? "увімкнено" : "вимкнено")</span>
+                    </label>
+                </li>
+            }
+        </ul>
+
+        <form class="row" style="margin-top:var(--s4);flex-wrap:wrap" @onsubmit="AddAsync">
+            <label class="sr-only" for="new-name">Назва</label>
+            <input id="new-name" class="search-box" style="display:flex;width:200px" placeholder="Назва" @bind="_newName" />
+            <label class="sr-only" for="new-url">Адреса RSS</label>
+            <input id="new-url" class="search-box" style="display:flex;width:320px" placeholder="https://…/rss" @bind="_newUrl" />
+            <button class="btn" type="submit">Додати джерело</button>
+        </form>
+        @if (_error is not null) { <p class="meta" style="color:var(--negative);margin-top:var(--s2)" role="alert">@_error</p> }
+    </section>
+</div>
+
+@code {
+    private IReadOnlyList<Source> _sources = [];
+    private string _newName = "";
+    private string _newUrl = "";
+    private string? _error;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync() => _sources = await Store.GetSourcesAsync(CancellationToken.None);
+
+    private async Task ToggleAsync(Source s, bool enabled)
+    {
+        await Store.UpsertSourceAsync(s with { IsEnabled = enabled }, CancellationToken.None);
+        _sources = await Store.GetSourcesAsync(CancellationToken.None);
+    }
+
+    private async Task AddAsync()
+    {
+        _error = null;
+        if (!Uri.TryCreate(_newUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+        {
+            _error = "Вкажіть повну адресу стрічки, що починається з https://";
+            return;
+        }
+        var id = uri.Host.Replace("www.", "").Split('.')[0];
+        await Store.UpsertSourceAsync(new Source(id, string.IsNullOrWhiteSpace(_newName) ? uri.Host : _newName.Trim(), uri.ToString(), $"{uri.Scheme}://{uri.Host}"), CancellationToken.None);
+        _newName = _newUrl = "";
+        _sources = await Store.GetSourcesAsync(CancellationToken.None);
+    }
+
+    private string? _backfillStatus;
+
+    private async Task BackfillAsync()
+    {
+        _busy = true;
+        var progress = new Progress<string>(m => { _backfillStatus = m; InvokeAsync(StateHasChanged); });
+        try
+        {
+            var r = await Backfill.BackfillAsync(7, progress, CancellationToken.None);
+            await Coordinator.RebuildAsync(CancellationToken.None);
+            var withHistory = r.Sources.Count(x => x.Snapshots > 0);
+            _backfillStatus = $"Готово: {r.Added} нових статей з архівів {withHistory} {Fmt.Plural(withHistory, "джерела", "джерел", "джерел")} за {r.Duration.TotalMinutes:0.#} хв.";
+        }
+        catch (Exception ex)
+        {
+            _backfillStatus = "Не вдалося: " + ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RebuildAsync()
+    {
+        _busy = true;
+        await Coordinator.RebuildAsync(CancellationToken.None);
+        _busy = false;
+    }
+}

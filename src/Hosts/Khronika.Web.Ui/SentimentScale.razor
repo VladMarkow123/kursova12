@@ -1,0 +1,13 @@
+@* Тональність −1…+1: точка на шкалі + число + словесний підпис для скрінрідера. *@
+<span class="sent @Css" role="img" aria-label="Тональність @Fmt.Sentiment(Value): @Fmt.N(Value)">
+    <span class="sent__track" aria-hidden="true">
+        <span class="sent__mid"></span>
+        <span class="sent__dot" style="left:@(((Value + 1) / 2 * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></span>
+    </span>
+    <span class="num">@(Value > 0 ? "+" : "")@Fmt.N(Value)</span>
+</span>
+
+@code {
+    [Parameter] public double Value { get; set; }
+    private string Css => Value > 0.15 ? "sent--pos" : Value < -0.15 ? "sent--neg" : "";
+}

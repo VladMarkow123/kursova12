@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="Обкладинка теми (тестові дані)">
+  <rect width="640" height="360" fill="#E6EFEA"/>
+  <circle cx="540" cy="70" r="140" fill="#2E5E46" opacity="0.05"/>
+  <circle cx="90" cy="330" r="110" fill="#2E5E46" opacity="0.04"/>
+  <g transform="translate(260 120)" fill="none" stroke="#2E5E46" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"><path d="M22 96 H100"/><path d="M28 80 L50 58 L66 70 L96 36"/><path d="M80 36 H96 V52"/></g>
+</svg>

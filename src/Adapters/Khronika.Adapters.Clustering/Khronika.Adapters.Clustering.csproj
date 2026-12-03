@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../Core/Khronika.Application/Khronika.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="HdbscanSharp" />
+    <PackageReference Include="UMAP" />
+  </ItemGroup>
+</Project>

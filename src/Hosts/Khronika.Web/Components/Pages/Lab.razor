@@ -1,0 +1,645 @@
+@page "/lab"
+@rendermode InteractiveServer
+@using Khronika.Application.Evaluation
+@using Khronika.Application.Pipelines
+@using Khronika.Application.Ports
+@inject LabService LabService
+@inject AnalysisCoordinator Coordinator
+@inject ComponentRegistry Registry
+@inject PipelineSettings Settings
+@inject KhronikaOptions Options
+
+<PageTitle>Лабораторія · Хроніка</PageTitle>
+
+<div class="page">
+    <div class="page-head">
+        <div>
+            <h1>Лабораторія</h1>
+            <p class="meta">Інструмент для перевірки, наскільки можна довіряти автоматичному групуванню новин у події й теми</p>
+        </div>
+    </div>
+
+    @if (_message is not null)
+    {
+        <div class="banner banner--info" role="status"><span>@_message</span></div>
+    }
+
+    <section class="card" aria-labelledby="about-title">
+        <h2 id="about-title">Як влаштований експеримент</h2>
+        <ol class="lab-flow">
+            <li><strong>Беремо штучні новини з відповідями.</strong> Для кожної статті заздалегідь відомо, до якої події й теми вона належить.</li>
+            <li><strong>Даємо однакові статті різним конвеєрам.</strong> Конвеєр — це по одному методу з кроків A, B і C.</li>
+            <li><strong>Порівнюємо групування з відповідями.</strong> Окремо оцінюємо події та теми: що ближче до 1, то краще.</li>
+            <li><strong>Дивимося на пари з однією відмінністю.</strong> Тоді зрозуміло, який саме метод дав різницю.</li>
+        </ol>
+        <p class="meta">
+            Обмеження: штучні новини простіші за справжні, тому результати не доводять якість на реальних новинах.
+            Для цього потрібна <a class="lab-link" href="lab/annotate">ручна розмітка</a>.
+        </p>
+    </section>
+
+    <nav class="lab-nav" aria-label="Розділи сторінки">
+        <a href="lab#active">Конвеєр на сайті</a>
+        <a href="lab#comp">Методи</a>
+        <a href="lab#params">Параметри</a>
+        <a href="lab#matrix">Комбінації</a>
+        <a href="lab#results">Оцінка якості</a>
+        <a href="lab#live">Пробний запуск</a>
+        <a href="lab#repro">Відтворюваність</a>
+    </nav>
+
+    <section class="lab-block" id="active" aria-labelledby="active-title">
+        <div class="section__head"><h2 id="active-title">Який конвеєр показує сайт</h2></div>
+        @{
+            var current = Coordinator.Current;
+            var activeId = current?.ActivePipelineId;
+            var activeDef = Coordinator.Definitions.FirstOrDefault(d => d.Id == activeId);
+            var activeResult = activeId is null ? null : Result(activeId);
+            var configured = Coordinator.Definitions.FirstOrDefault(d => d.Id == Options.Pipelines.Active);
+        }
+        <p class="lab-note">
+            Зараз: <strong>@(activeDef is null ? "—" : LabGuide.PipelineName(activeDef.Name))</strong>
+            (@SourceText(current?.ActiveSource)).
+            @if (activeResult is not null)
+            {
+                <text>Оцінка на штучних даних: події B³-F1 <strong>@Fmt.N(activeResult.EventBCubedF1.Value, 3)</strong>,
+                теми NMI <strong>@Fmt.N(activeResult.TopicNmi.Value, 3)</strong> (запуск @Fmt.DayTime(activeResult.RanAt)).</text>
+            }
+            else
+            {
+                <text>Для цього конвеєра ще немає оцінки на штучних даних.</text>
+            }
+            @if (_best is not null && _best.Id != activeId)
+            {
+                <text>Найвища сума F1 + NMI в експериментах — у конвеєра «@LabGuide.PipelineName(_best.Name)».</text>
+            }
+        </p>
+        <div class="lab-choices" role="radiogroup" aria-label="Вибір конвеєра для сайту">
+            <label class="lab-choice">
+                <input type="radio" name="active-mode" checked="@(_mode == "config")" @onchange="@(() => _mode = "config")" disabled="@_busy" />
+                <span>
+                    <strong>За налаштуванням застосунку</strong>
+                    <span class="meta">Зараз у налаштуваннях: «@(configured is null ? Options.Pipelines.Active : LabGuide.PipelineName(configured.Name))».</span>
+                </span>
+            </label>
+            <label class="lab-choice">
+                <input type="radio" name="active-mode" checked="@(_mode == "auto")" @onchange="@(() => _mode = "auto")" disabled="@_busy" />
+                <span>
+                    <strong>Автоматично</strong>
+                    <span class="meta">
+                        Сайт бере конвеєр із найвищою сумою F1 + NMI за останніми експериментами.
+                        @(_best is null ? "Експериментів ще немає." : $"Зараз це «{LabGuide.PipelineName(_best.Name)}».")
+                    </span>
+                </span>
+            </label>
+            <label class="lab-choice">
+                <input type="radio" name="active-mode" checked="@(_mode == "manual")" @onchange="@(() => _mode = "manual")" disabled="@_busy" />
+                <span>
+                    <strong>Обрати вручну</strong>
+                    <select class="lab-select" @bind="_manualId" disabled="@(_busy || _mode != "manual")" aria-label="Конвеєр для сайту">
+                        @foreach (var d in Coordinator.Definitions.Where(Coordinator.IsAvailable))
+                        {
+                            <option value="@d.Id">@LabGuide.PipelineName(d.Name)</option>
+                        }
+                    </select>
+                </span>
+            </label>
+        </div>
+        <div class="lab-apply">
+            <button class="btn btn--primary" @onclick="ApplyAsync" disabled="@_busy">@(_busy ? "Виконується…" : "Застосувати")</button>
+            <span class="meta">Аналіз перебудовується кілька секунд. Вибір зберігається й діє після перезапуску.</span>
+        </div>
+        <p class="lab-note">
+            <strong>Обережно з автоматичним вибором.</strong> Експерименти проведено на штучних даних, і конвеєр, найкращий на них,
+            не обов'язково найкращий на справжніх новинах: раніше на штучних даних лідирував TF-IDF, а теми зі справжніх новин
+            виходили безглуздими. Різниця між конвеєрами часто менша за довірчий інтервал.
+        </p>
+    </section>
+
+    <section class="lab-block" id="comp" aria-labelledby="comp-title">
+        <div class="section__head"><h2 id="comp-title">Кроки конвеєра та методи</h2></div>
+        <p class="lab-note">
+            <strong>Як читати коди.</strong> Літера — це крок, цифра — номер варіанта на цьому кроці.
+            Цифра не є оцінкою: A2 не «вдвічі краще» за A1. Конвеєр бере по одному варіанту з кожного кроку.
+            Наприклад, <strong>A2 · B2 · C2</strong> означає: текст подає <strong>e5</strong>, подію визначає
+            <strong>поріг із урахуванням часу</strong>, теми групує <strong>HDBSCAN</strong>.
+        </p>
+        <div class="lab-steps">
+            @StepCard(LabGuide.A, Registry.Embedders.Select(e => (e.Id, e.IsAvailable, "ще немає моделі")))
+            @StepCard(LabGuide.B, Registry.Matchers.Select(m => (m.Id, Registry.Embedders.Where(e => e.IsAvailable).Any(e => m.IsAvailableFor(e.Id)), "потрібне навчання")))
+            @StepCard(LabGuide.C, Registry.Clusterers.Select(c => (c.Id, true, "")))
+        </div>
+    </section>
+
+    <section class="lab-block" id="params" aria-labelledby="params-title">
+        <div class="section__head"><h2 id="params-title">Параметри методів: які це числа й звідки вони</h2></div>
+        <p class="lab-note">
+            Деякі методи мають числа, що визначають їхню поведінку. Нижче показано значення, які <strong>діють зараз</strong>.
+            Шкали схожості для TF-IDF і e5 різні, тому значення для них <strong>не можна порівнювати між собою</strong>.
+        </p>
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">Параметр</th>
+                        <th scope="col">Зараз</th>
+                        <th scope="col">Що означає й що буде, якщо змінити</th>
+                        <th scope="col">Як визначається</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var group in ParameterGroups())
+                    {
+                        var help = LabGuide.Param(group.MethodId, group.Key);
+                        <tr>
+                            <td>
+                                <strong>@help.Title</strong>
+                                <div class="meta">@Method(group.MethodId)</div>
+                            </td>
+                            <td>
+                                <ul class="lab-composition">
+                                    @foreach (var v in group.Values)
+                                    {
+                                        <li><span class="lab-composition__code">@LabGuide.Of(v.EmbedderId).Code</span> @LabGuide.Of(v.EmbedderId).Short: <strong class="num">@Fmt.N(v.Value, v.Key == "alpha" ? 3 : 2)</strong></li>
+                                    }
+                                </ul>
+                            </td>
+                            <td>
+                                <div>@help.Meaning</div>
+                                <div class="meta">@help.Effect</div>
+                            </td>
+                            <td class="meta">@help.How</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <h3 class="lab-subtitle">Інші налаштування конвеєра</h3>
+        <dl class="lab-legend">
+            <div><dt>Вікно аналізу</dt><dd>@Settings.TopicWindowDays днів. Старіші статті з бази видаляються (крім розмічених вручну).</dd></div>
+            <div><dt>Активна подія</dt><dd>Приймає нові статті, поки з її останньої статті минуло не більше @Settings.EventActiveHours год.</dd></div>
+            <div><dt>Кандидати для порівняння</dt><dd>Кожну статтю порівнюють із @Settings.CandidateCount найближчими активними подіями.</dd></div>
+            <div><dt>Передрук</dt><dd>Стаття вважається копією, якщо її схожість з іншою за MinHash не нижча за 0,6, а різниця в часі не перевищує 72 год.</dd></div>
+            <div><dt>Підтеми</dt><dd>Шукаються в темах від @Settings.SubtopicMinEvents подій; залишається не більше @Settings.MaxSubtopics найбільших.</dd></div>
+            <div><dt>Граф для Leiden</dt><dd>Кожна подія з'єднується з 10 найближчими.</dd></div>
+        </dl>
+    </section>
+
+    <section class="lab-block" id="matrix" aria-labelledby="matrix-title">
+        <div class="section__head"><h2 id="matrix-title">Які комбінації перевіряються</h2></div>
+        @{
+            var all = Registry.Embedders.Count * Registry.Matchers.Count * Registry.Clusterers.Count;
+            var inSet = Coordinator.Definitions.Count;
+            var tested = Coordinator.Definitions.Count(d => Result(d.Id) is not null);
+        }
+        <p class="lab-note">
+            Можливих комбінацій <strong>@all</strong> (@Registry.Embedders.Count × @Registry.Matchers.Count × @Registry.Clusterers.Count).
+            У набір експерименту входить <strong>@inSet</strong>, оцінено <strong>@tested</strong>.
+            Решта не входить у набір: повний перебір не робився. Набір складається з базових варіантів для порівняння
+            («Хроніка 2025», TF-IDF baseline) та пар, що відрізняються одним кроком.
+            @if (Registry.Embedders.Any(e => !e.IsAvailable))
+            {
+                <text>Комбінації з @string.Join(", ", Registry.Embedders.Where(e => !e.IsAvailable).Select(e => LabGuide.Code(e.Id))) недоступні, бо немає моделі.</text>
+            }
+            Комбінації з B3 доступні лише для тих представлень, для яких B3 навчено.
+        </p>
+        <div class="table-wrap">
+            <table class="table lab-matrix">
+                <thead>
+                    <tr>
+                        <th scope="col">Подання (A) + рішення про подію (B)</th>
+                        @foreach (var c in Registry.Clusterers)
+                        {
+                            <th scope="col">@Method(c.Id) <span class="meta">(C)</span></th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var e in Registry.Embedders)
+                    {
+                        @foreach (var m in Registry.Matchers)
+                        {
+                            <tr>
+                                <th scope="row">@Method(e.Id) + @Method(m.Id)</th>
+                                @foreach (var c in Registry.Clusterers)
+                                {
+                                    <td>@MatrixCell(e, m, c)</td>
+                                }
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="lab-block" id="results" aria-labelledby="results-title">
+        <div class="section__head">
+            <h2 id="results-title">1. Оцінка якості: штучні новини з відповідями</h2>
+            @if (_latest.Count >= 2)
+            {
+                <a class="section__link" href="@($"lab/compare?a={_latest[0].PipelineId}&b={_latest[^1].PipelineId}")">Порівняти перший і останній у таблиці →</a>
+            }
+        </div>
+        @if (_latest.Count == 0)
+        {
+            <EmptyState Title="Експериментів ще не було" Text="Запустіть експерименти: усі доступні конвеєри пройдуть той самий тестовий набір, а метрики з'являться тут." />
+        }
+        else
+        {
+            <p class="lab-note">
+                У тестовому наборі @Fmt.N(_latest[0].Articles) статей, правильних подій: @_latest[0].GoldEvents, правильних тем: @_latest[0].GoldTopics.
+                Це окремий набір (seed @LabService.TestSeed): на ньому не навчають B3 і не підбирають пороги.
+            </p>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Конвеєр</th>
+                            <th scope="col">З чого складається</th>
+                            <th scope="col" class="r">Події B³-F1</th>
+                            <th scope="col" class="r">P / R</th>
+                            <th scope="col" class="r">Теми NMI</th>
+                            <th scope="col" class="r">Тем знайдено / є</th>
+                            <th scope="col" class="r">Реальні пари F1</th>
+                            <th scope="col" class="r">Статей/с</th>
+                            <th scope="col" class="r">RAM</th>
+                            <th scope="col">Сайт</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in _latest)
+                        {
+                            <tr class="@(r == _latest[0] ? "is-best" : "")">
+                                <td>
+                                    <span style="font-weight:500">@LabGuide.PipelineName(r.PipelineName)</span>
+                                    @if (r == _latest[0]) { <span class="badge" style="margin-left:6px">найбільша сума F1 + NMI</span> }
+                                    @if (r.PipelineId == Coordinator.Current?.ActivePipelineId) { <span class="chip" style="margin-left:6px">на сайті</span> }
+                                    <div class="meta">запуск @Fmt.DayTime(r.RanAt)</div>
+                                </td>
+                                <td>@Composition(r.EmbedderId, r.MatcherId, r.ClustererId)</td>
+                                <td class="r"><strong>@Fmt.N(r.EventBCubedF1.Value, 3)</strong><div class="meta">@Fmt.N(r.EventBCubedF1.Low, 2)–@Fmt.N(r.EventBCubedF1.High, 2)</div></td>
+                                <td class="r">@Fmt.N(r.EventBCubedPrecision, 2) / @Fmt.N(r.EventBCubedRecall, 2)</td>
+                                <td class="r"><strong>@Fmt.N(r.TopicNmi.Value, 3)</strong><div class="meta">@Fmt.N(r.TopicNmi.Low, 2)–@Fmt.N(r.TopicNmi.High, 2)</div></td>
+                                <td class="r">@r.PredictedTopics / @r.GoldTopics</td>
+                                <td class="r">@(r.AnnotatedPairs is { } p ? Fmt.N(p.F1, 2) : "—")</td>
+                                <td class="r">@Fmt.N((int)r.ArticlesPerSecond)</td>
+                                <td class="r">@r.PeakMemoryMb МБ</td>
+                                <td>@UseButton(r.PipelineId)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <dl class="lab-legend">
+                <div><dt>B³-F1</dt><dd>Чи правильно статті зібрані в події. 1 — повний збіг із відповідями.</dd></div>
+                <div><dt>P / R</dt><dd>P падає, коли різні події склеєні; R — коли одну подію розбито.</dd></div>
+                <div><dt>NMI</dt><dd>Наскільки знайдені теми збігаються з правильними. 1 — повний збіг.</dd></div>
+                <div><dt>Числа під оцінкою</dt><dd>95 % довірчий інтервал: у яких межах оцінка може коливатися.</dd></div>
+                <div><dt>Реальні пари F1</dt><dd>Оцінка на розмічених вручну парах. «—» означає, що оцінки ще немає.</dd></div>
+            </dl>
+
+            <h3 class="lab-subtitle">Що означають помилки для аналітика</h3>
+            <dl class="lab-legend">
+                <div><dt>Склеювання (низьке P)</dt><dd>Різні події об'єднані в одну. Ризик: хибний висновок, що багато джерел повідомили про одне й те саме.</dd></div>
+                <div><dt>Розрив (низьке R)</dt><dd>Одну подію розбито на частини. Ризик: недооцінити, скільки джерел її висвітлили, і не побачити першоджерело.</dd></div>
+                <div><dt>Помилки в темах (низький NMI)</dt><dd>Події потрапили не в ті теми. Ризик: неправильні висновки про тренди й напрями інформаційного потоку.</dd></div>
+            </dl>
+
+            var pairs = LabGuide.FairPairs(Coordinator.Definitions)
+                .Select(x => (Pair: x, First: Result(x.First.Id), Second: Result(x.Second.Id)))
+                .Where(x => x.First is not null && x.Second is not null)
+                .ToList();
+            @if (pairs.Count > 0)
+            {
+                <h3 class="lab-subtitle">Що дає заміна одного методу</h3>
+                <p class="lab-note">У кожному рядку оцінки читаються зліва направо: «з першим методом → з другим».</p>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Який крок міняємо</th>
+                                <th scope="col">Два інші кроки однакові</th>
+                                <th scope="col" class="r">Події B³-F1</th>
+                                <th scope="col" class="r">Теми NMI</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var x in pairs)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="meta">@x.Pair.Step.Title</div>
+                                        <strong>@Method(x.Pair.FirstId) → @Method(x.Pair.SecondId)</strong>
+                                    </td>
+                                    <td class="meta">@Same(x.Pair)</td>
+                                    <td class="r">@Change(x.First!.EventBCubedF1, x.Second!.EventBCubedF1)</td>
+                                    <td class="r">@Change(x.First!.TopicNmi, x.Second!.TopicNmi)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="lab-note">Якщо інтервали перетинаються, не варто впевнено стверджувати, що один метод кращий.</p>
+            }
+        }
+
+        <h3 class="lab-subtitle">Повторити експеримент</h3>
+        <div class="lab-actions">
+            <div>
+                <button class="btn" @onclick="TuneAsync" disabled="@_busy">Підібрати пороги B1/B2</button>
+                <p class="meta">На окремому наборі (seed @LabService.DevSeed) підбирає пороги B1/B2 і γ для C3. Перезаписує поточні значення з таблиці «Параметри методів».</p>
+            </div>
+            <div>
+                <button class="btn" @onclick="TrainAsync" disabled="@_busy">Навчити B3</button>
+                <p class="meta">Навчає класифікатор на навчальному наборі (seed @LabService.TrainSeed) і зберігає його поріг. Перезаписує поточну модель.</p>
+            </div>
+            <div>
+                <button class="btn btn--primary" @onclick="RunAsync" disabled="@_busy">@(_busy ? "Виконується…" : "Запустити експерименти")</button>
+                <p class="meta">Оцінює всі доступні конвеєри на тестовому наборі; таблиця показує останній запуск кожного.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="lab-block" id="live" aria-labelledby="live-title">
+        <div class="section__head">
+            <h2 id="live-title">2. Пробний запуск: @(Options.DataSource == DataSourceMode.Rss ? "справжні новини сайту" : "демонстраційні новини сайту")</h2>
+        </div>
+        <p class="lab-note">
+            <strong>Це не оцінка якості, і тут нічого не обирається.</strong> Таблиця показує, на скільки подій і тем кожен конвеєр
+            поділив поточні новини. Із правильними відповідями вони тут не порівнюються, тому більша чи менша кількість тем
+            не означає кращий результат. Конвеєр із позначкою «на сайті» формує сторінки «Огляд» і «Теми». Його задано
+            в налаштуваннях застосунку; якщо заданий конвеєр недоступний, застосунок бере інший із доступних.
+        </p>
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">Конвеєр</th>
+                        <th scope="col">З чого складається</th>
+                        <th scope="col" class="r">Подій</th>
+                        <th scope="col" class="r">Тем</th>
+                        <th scope="col" class="r">Час, мс</th>
+                        <th scope="col">Сайт</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var def in Coordinator.Definitions)
+                    {
+                        var live = Coordinator.Current?.Results.GetValueOrDefault(def.Id);
+                        var active = def.Id == Coordinator.Current?.ActivePipelineId;
+                        <tr class="@(active ? "is-best" : "")">
+                            <td>
+                                <span style="font-weight:500">@LabGuide.PipelineName(def.Name)</span>
+                                @if (active) { <span class="chip" style="margin-left:6px">на сайті</span> }
+                            </td>
+                            <td>@Composition(def.EmbedderId, def.MatcherId, def.ClustererId)</td>
+                            @if (live is null)
+                            {
+                                <td class="r meta" colspan="3">@(Coordinator.IsAvailable(def) ? "не запускався" : "недоступний: бракує моделі")</td>
+                            }
+                            else
+                            {
+                                <td class="r">@Fmt.N(live.Events.Count)</td>
+                                <td class="r">@live.Topics.Count(t => !t.IsNoise)</td>
+                                <td class="r">@Fmt.N((int)live.Timings.TotalMs)</td>
+                            }
+                            <td>@UseButton(def.Id)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="lab-block" id="repro" aria-labelledby="repro-title">
+        <div class="section__head"><h2 id="repro-title">Відтворюваність</h2></div>
+        <dl class="lab-legend">
+            <div><dt>Набори даних</dt><dd>Три незалежні штучні набори: seed @LabService.TrainSeed — навчання B3, seed @LabService.DevSeed — підбір параметрів, seed @LabService.TestSeed — оцінка.</dd></div>
+            <div><dt>Де зберігаються результати</dt><dd>Історія запусків — у базі застосунку, а кожен запуск ще й у файлі <code>artifacts/experiments/*.json</code>.</dd></div>
+            <div><dt>Параметри</dt><dd>Підібрані значення записуються в <code>data/models/thresholds.json</code>.</dd></div>
+            <div><dt>Командний рядок</dt><dd><code>dotnet run --project src/Hosts/Khronika.Lab.Cli -- experiments</code> — те саме, що й кнопка «Запустити експерименти».</dd></div>
+        </dl>
+    </section>
+</div>
+
+@code {
+    private List<ExperimentResult> _latest = [];
+    private bool _busy;
+    private string? _message;
+    private string _mode = "config";
+    private string _manualId = "";
+    private PipelineDefinition? _best;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Coordinator.EnsureBuiltAsync(CancellationToken.None);
+        await LoadAsync();
+        var choice = Coordinator.SelectedChoice;
+        _mode = choice is null ? "config" : choice == ActivePipelineChoice.Auto ? "auto" : "manual";
+        _manualId = choice is not null && choice != ActivePipelineChoice.Auto
+            ? choice
+            : Coordinator.Current?.ActivePipelineId ?? Coordinator.Definitions.FirstOrDefault(Coordinator.IsAvailable)?.Id ?? "";
+    }
+
+    private async Task LoadAsync()
+    {
+        var history = await LabService.HistoryAsync(CancellationToken.None);
+        _latest = history.GroupBy(r => r.PipelineId).Select(g => g.First())
+            .OrderByDescending(r => r.EventBCubedF1.Value + r.TopicNmi.Value).ToList();
+        _best = await Coordinator.BestMeasuredAsync(CancellationToken.None);
+    }
+
+    private Task ApplyAsync() => Do(async () =>
+    {
+        string? choice = _mode switch
+        {
+            "auto" => ActivePipelineChoice.Auto,
+            "manual" => _manualId,
+            _ => null,
+        };
+        await Coordinator.SelectActiveAsync(choice, CancellationToken.None);
+        var def = Coordinator.Definitions.FirstOrDefault(d => d.Id == Coordinator.Current?.ActivePipelineId);
+        return $"Сайт тепер використовує конвеєр «{(def is null ? "—" : LabGuide.PipelineName(def.Name))}» ({SourceText(Coordinator.Current?.ActiveSource)}).";
+    });
+
+    private Task SelectAsync(string pipelineId)
+    {
+        _mode = "manual";
+        _manualId = pipelineId;
+        return ApplyAsync();
+    }
+
+    private static string SourceText(string? source) => source switch
+    {
+        ActiveSource.Manual => "обрано вручну",
+        ActiveSource.Auto => "автоматично: найкращий за останніми експериментами",
+        ActiveSource.Fallback => "заданий конвеєр недоступний, взято найкращий із доступних",
+        _ => "задано в налаштуваннях застосунку",
+    };
+
+    private RenderFragment UseButton(string pipelineId) => __builder =>
+    {
+        var def = Coordinator.Definitions.FirstOrDefault(d => d.Id == pipelineId);
+        if (def is null || !Coordinator.IsAvailable(def)) return;
+        if (pipelineId == Coordinator.Current?.ActivePipelineId)
+        {
+            <span class="chip">на сайті</span>
+        }
+        else
+        {
+            <button class="btn btn--sm" @onclick="@(() => SelectAsync(pipelineId))" disabled="@_busy">Зробити активним</button>
+        }
+    };
+
+    private Task RunAsync() => Do(async () =>
+    {
+        var results = await LabService.RunExperimentsAsync(CancellationToken.None);
+        return $"Готово: {results.Count} {Fmt.Plural(results.Count, "конвеєр", "конвеєри", "конвеєрів")} пройшли тестовий набір.";
+    });
+
+    private Task TrainAsync() => Do(async () =>
+    {
+        var s = await LabService.TrainMatchersAsync(CancellationToken.None);
+        return "B3 навчено: " + string.Join("; ", s.Select(x => $"{x.Embedder} — AUC {Fmt.N(x.Report.ValidationAuc, 3)}, поріг {Fmt.N(x.Report.BestThreshold, 2)}"));
+    });
+
+    private Task TuneAsync() => Do(async () =>
+    {
+        var r = await LabService.TuneThresholdsAsync(CancellationToken.None);
+        return "Підібрано: " + string.Join("; ", r.Select(x => $"{Short(x.Matcher)} для {LabGuide.Of(x.Embedder).Short} = {Fmt.N(x.Best, 2)}"));
+    });
+
+    private async Task Do(Func<Task<string>> work)
+    {
+        _busy = true;
+        _message = null;
+        StateHasChanged();
+        await Task.Yield();   // дати відмалювати «Виконується…» до важкої роботи
+        try
+        {
+            _message = await Task.Run(work);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _message = "Помилка: " + ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string Short(string id) => LabGuide.Code(id);
+
+    private ExperimentResult? Result(string pipelineId) => _latest.FirstOrDefault(r => r.PipelineId == pipelineId);
+
+    private static string Method(string id) => $"{LabGuide.Of(id).Code} {LabGuide.Of(id).Short}";
+
+    private static string Same(LabGuide.FairPair pair)
+    {
+        var d = pair.First;
+        var parts = new[] { (Step: LabGuide.A, Id: d.EmbedderId), (Step: LabGuide.B, Id: d.MatcherId), (Step: LabGuide.C, Id: d.ClustererId) };
+        return string.Join(" · ", parts.Where(x => x.Step != pair.Step).Select(x => Method(x.Id)));
+    }
+
+    private static readonly string[] ParameterOrder = ["cosine-threshold", "cosine-time-decay", "lightgbm-pair-v1", "knn-leiden"];
+
+    /// <summary>Параметри, згруповані за методом і ключем, у порядку кроків; значення — по одному на представлення.</summary>
+    private IEnumerable<(string MethodId, string Key, List<MethodParameter> Values)> ParameterGroups() =>
+        LabService.CurrentParameters()
+            .GroupBy(p => (p.MethodId, p.Key))
+            .OrderBy(g => Array.IndexOf(ParameterOrder, g.Key.MethodId))
+            .ThenBy(g => g.Key.Key == "threshold" ? 0 : 1)
+            .Select(g => (g.Key.MethodId, g.Key.Key, g.OrderBy(v => v.EmbedderId, StringComparer.Ordinal).ToList()));
+
+    private RenderFragment MatrixCell(ITextEmbedder e, IEventMatcher m, ITopicClusterer c) => __builder =>
+    {
+        var def = Coordinator.Definitions.FirstOrDefault(d => d.EmbedderId == e.Id && d.MatcherId == m.Id && d.ClustererId == c.Id);
+        if (def is null)
+        {
+            <span class="meta">не входить у набір</span>
+            return;
+        }
+
+        var result = Result(def.Id);
+        var active = def.Id == Coordinator.Current?.ActivePipelineId;
+        <div class="lab-cell">
+            <strong>@LabGuide.PipelineName(def.Name)</strong>
+            @if (active) { <span class="chip" style="margin-left:6px">на сайті</span> }
+            @if (!e.IsAvailable)
+            {
+                <div class="meta">недоступний: немає моделі @LabGuide.Code(e.Id)</div>
+            }
+            else if (!m.IsAvailableFor(e.Id))
+            {
+                <div class="meta">недоступний: потрібно навчити @LabGuide.Code(m.Id)</div>
+            }
+            else if (result is null)
+            {
+                <div class="meta">ще не оцінювався</div>
+            }
+            else
+            {
+                <div class="meta num">F1 @Fmt.N(result.EventBCubedF1.Value, 3) · NMI @Fmt.N(result.TopicNmi.Value, 3)</div>
+            }
+        </div>
+    };
+
+    private static RenderFragment Composition(params string[] ids) => __builder =>
+    {
+        <ul class="lab-composition">
+            @foreach (var id in ids)
+            {
+                <li><span class="lab-composition__code">@LabGuide.Code(id)</span> @LabGuide.Of(id).Short</li>
+            }
+        </ul>
+    };
+
+    private static RenderFragment Change(MetricWithCi first, MetricWithCi second) => __builder =>
+    {
+        var overlap = first.Low <= second.High && second.Low <= first.High;
+        <span class="num">@Fmt.N(first.Value, 3) → <strong>@Fmt.N(second.Value, 3)</strong></span>
+        <div class="meta">@(overlap ? "інтервали перетинаються" : "інтервали не перетинаються")</div>
+    };
+
+    private static RenderFragment StepCard(LabGuide.Step step, IEnumerable<(string Id, bool Ready, string Why)> items) => __builder =>
+    {
+        <article class="card">
+            <h3><span class="badge">@step.Letter</span> @step.Title</h3>
+            <p class="lab-step__question">@step.Question</p>
+            <p class="meta">@step.Flow</p>
+            <ul class="list lab-methods">
+                @foreach (var item in items)
+                {
+                    var info = LabGuide.Of(item.Id);
+                    <li class="lab-method">
+                        <div class="lab-method__head">
+                            <strong>@info.Code · @info.Name</strong>
+                            @Availability(item.Ready, item.Why)
+                        </div>
+                        <p>@info.How</p>
+                        <p class="meta">@info.Note</p>
+                        <dl class="lab-method__facts">
+                            <dt>Налаштування</dt><dd>@info.Params</dd>
+                            <dt>Коли доречний</dt><dd>@info.Use</dd>
+                        </dl>
+                    </li>
+                }
+            </ul>
+        </article>
+    };
+
+    private static RenderFragment Availability(bool ok, string why) => __builder =>
+    {
+        if (ok)
+        {
+            <span class="trend" style="color:var(--positive)"><Icon Name="check" /> готовий</span>
+        }
+        else
+        {
+            <span class="meta">@why</span>
+        }
+    };
+}

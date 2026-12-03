@@ -1,0 +1,62 @@
+@using System.Globalization
+@* Погодинна активність теми (7 днів): площа + лінія, підписи днів, текстовий підсумок для скрінрідера. *@
+<figure style="margin:0">
+    <svg class="chart" viewBox="0 0 @W @H" role="img" aria-label="@Summary">
+        @for (var g = 0; g <= 2; g++)
+        {
+            var y = Pad + (H - Pad - Bottom) * g / 2.0;
+            <line class="grid" x1="0" x2="@W" y1="@F(y)" y2="@F(y)" />
+        }
+        <text class="axis" x="@W" y="@F(Pad - 5)" text-anchor="end">@Fmt.N((int)Max) / год</text>
+        <path class="area" d="@AreaPath" />
+        <path class="line" d="@LinePath" />
+        @foreach (var (x, label) in DayTicks())
+        {
+            <line class="grid" x1="@F(x)" x2="@F(x)" y1="@F(H - Bottom)" y2="@F(H - Bottom + 4)" />
+            @Svg.Text("axis", x + 4, H - 4, label)
+        }
+    </svg>
+    <figcaption class="sr-only">@Summary</figcaption>
+</figure>
+
+@code {
+    private const double W = 800;
+    private const double H = 170;
+    private const double Pad = 18;
+    private const double Bottom = 22;
+
+    [Parameter, EditorRequired] public IReadOnlyList<double> Values { get; set; } = [];
+    [Parameter, EditorRequired] public DateTimeOffset Start { get; set; }
+
+    private double Max => Math.Max(2, Values.DefaultIfEmpty(0).Max());
+
+    private double X(int i) => Values.Count <= 1 ? 0 : i * W / (Values.Count - 1);
+    private double Y(double v) => H - Bottom - v / Max * (H - Pad - Bottom);
+
+    private string LinePath => Values.Count == 0 ? "" :
+        "M" + string.Join(" L", Values.Select((v, i) => $"{F(X(i))},{F(Y(v))}"));
+
+    private string AreaPath => Values.Count == 0 ? "" :
+        $"M0,{F(H - Bottom)} L" + string.Join(" L", Values.Select((v, i) => $"{F(X(i))},{F(Y(v))}")) + $" L{F(W)},{F(H - Bottom)} Z";
+
+    private IEnumerable<(double X, string Label)> DayTicks()
+    {
+        for (var i = 0; i < Values.Count; i++)
+        {
+            var t = Fmt.Local(Start.AddHours(i));
+            if (t.Hour == 0) yield return (X(i), t.ToString("d MMM", Fmt.Uk));
+        }
+    }
+
+    private string Summary
+    {
+        get
+        {
+            if (Values.Count == 0 || Values.Max() == 0) return "Активності немає";
+            var peak = Values.Select((v, i) => (v, i)).MaxBy(x => x.v);
+            return $"Активність за 7 днів: усього {Fmt.Publications((int)Values.Sum())}, пік {Fmt.DayTime(Start.AddHours(peak.i))} — {(int)peak.v} за годину";
+        }
+    }
+
+    private static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+}

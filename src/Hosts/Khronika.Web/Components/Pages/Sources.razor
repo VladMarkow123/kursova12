@@ -1,0 +1,100 @@
+@page "/sources"
+@inject NewsQueries Queries
+
+<PageTitle>Джерела · Хроніка</PageTitle>
+
+<div class="page">
+    <div class="page-head">
+        <div>
+            <h1>Джерела</h1>
+            <p class="meta">Хто пише першим, хто передруковує і наскільки швидко</p>
+        </div>
+    </div>
+
+    @if (_failing.Count > 0)
+    {
+        <div class="banner banner--warn" role="status">
+            <Icon Name="alert" />
+            <span>
+                @_failing.Count @Fmt.Plural(_failing.Count, "джерело тимчасово недоступне", "джерела тимчасово недоступні", "джерел тимчасово недоступні"):
+                @string.Join(", ", _failing.Select(f => f.Name)). Решта працює.
+            </span>
+        </div>
+    }
+
+    @if (_sources.Count == 0)
+    {
+        <EmptyState Title="Джерел ще немає" Text="Додайте RSS-стрічку в налаштуваннях.">
+            <a class="btn" href="settings">Налаштування</a>
+        </EmptyState>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">Джерело</th>
+                        <th scope="col" class="r">Публікацій</th>
+                        <th scope="col" class="r" title="Частка подій, про які джерело повідомило першим">Першість</th>
+                        <th scope="col" class="r" title="Частка власних матеріалів (не передруків)">Оригінальність</th>
+                        <th scope="col" class="r" title="Медіанна затримка від першоджерела">Затримка</th>
+                        <th scope="col">7 днів</th>
+                        <th scope="col">Найчастіші теми</th>
+                        <th scope="col">Стрічка</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in _sources)
+                    {
+                        <tr>
+                            <td><span style="font-weight:500">@s.Name</span><div class="meta">@Host(s.SiteUrl)</div></td>
+                            <td class="r">@Fmt.N(s.Articles)</td>
+                            <td class="r">
+                                @Fmt.Pct(s.FirstShare)
+                                <div class="bar bar--accent" style="width:64px;margin:6px 0 0 auto"><div class="bar__fill" style="width:@W(s.FirstShare)"></div></div>
+                            </td>
+                            <td class="r">@Fmt.Pct(s.Originality)</td>
+                            <td class="r">@(s.MedianDelayMinutes is { } d ? Fmt.Delay(d) : "—")</td>
+                            <td><Sparkline Values="s.Daily" Width="64" /></td>
+                            <td class="meta">
+                                @foreach (var (id, title, count) in s.TopTopics)
+                                {
+                                    <div><a href="@($"topics/{Uri.EscapeDataString(id)}")">@TreemapLayout.Fit(title, 220, 13)</a></div>
+                                }
+                            </td>
+                            <td>
+                                @if (s.LastError is not null)
+                                {
+                                    <span class="trend" style="color:var(--negative)" title="@s.LastError"><Icon Name="alert" /> Помилка</span>
+                                }
+                                else if (s.LastSuccessAt is not null)
+                                {
+                                    <span class="trend" style="color:var(--positive)"><Icon Name="check" /> Працює</span>
+                                }
+                                else
+                                {
+                                    <span class="meta">Ще не опитано</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<SourceStatsDto> _sources = [];
+    private List<SourceStatsDto> _failing = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _sources = await Queries.GetSourcesAsync(null, CancellationToken.None);
+        _failing = _sources.Where(s => s.LastError is not null).ToList();
+    }
+
+    private static string Host(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host : url;
+    private static string W(double f) => (f * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+}

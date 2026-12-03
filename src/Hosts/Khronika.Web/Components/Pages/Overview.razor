@@ -1,0 +1,135 @@
+@page "/"
+@inject NewsQueries Queries
+@inject KhronikaOptions Options
+
+<PageTitle>Огляд · Хроніка</PageTitle>
+
+<div class="page">
+    @if (_model is null)
+    {
+        <EmptyState Title="Ще немає новин" Text="Перший збір і аналіз тривають близько двох хвилин. Сторінка оновиться, щойно з'являться теми.">
+            <a class="btn" href="">Оновити</a>
+        </EmptyState>
+    }
+    else
+    {
+        <div class="page-head">
+            <div>
+                <h1>Огляд</h1>
+                <p class="meta">Про що пишуть за @_model.Period.Label()</p>
+            </div>
+            <div class="page-head__meta meta">
+                Дані на @Fmt.DayTime(_model.UpdatedAt) · <span class="num">@Fmt.Publications(_model.ArticleCount) · @Fmt.Sources(_model.SourceCount)</span>
+                <RefreshPanel />
+            </div>
+        </div>
+
+        @if (Options.DataSource == DataSourceMode.Fixtures)
+        {
+            <div class="banner banner--info" role="note">
+                <span>Це <strong>тестовий тиждень новин</strong>: вигадані джерела й події з відомою «істиною». На них перевіряється інтерфейс і порівнюються алгоритми в <a href="lab" style="color:var(--accent)">Лабораторії</a>.</span>
+            </div>
+        }
+
+        @if (_model.DataSince is { } since && (_model.UpdatedAt - since) < _model.Period.Span() * 0.7)
+        {
+            <div class="banner banner--info" role="note">
+                <span>
+                    Новини збираються з @Fmt.DayTime(since) — за обраний період (@_model.Period.Label()) є дані лише
+                    за @Covered(since). Різниця між періодами з'явиться, коли накопичиться історія (збір кожні 15 хв, вікно — 7 днів).
+                </span>
+            </div>
+        }
+
+        @if (_model.Treemap.Count == 0)
+        {
+            <EmptyState Title="За цей період тем немає" Text="Спробуйте ширший період.">
+                <a class="btn" href="?period=7d">Показати 7 днів</a>
+            </EmptyState>
+        }
+        else
+        {
+            <div class="grid">
+                <section class="col-8" aria-labelledby="map-title">
+                    <h2 id="map-title" class="sr-only">Карта тем</h2>
+                    <Treemap Tiles="_model.Treemap" Query="@Query" />
+                    <TopicBars Tiles="_model.Treemap" Query="@Query" />
+                </section>
+
+                <aside class="col-4" aria-labelledby="rising-title">
+                    <div class="section__head">
+                        <h2 id="rising-title">Зростають</h2>
+                    </div>
+                    @if (_model.Rising.Count == 0)
+                    {
+                        <p class="meta">Зараз немає тем, що різко ростуть.</p>
+                    }
+                    else
+                    {
+                        <ol class="list">
+                            @foreach (var t in _model.Rising)
+                            {
+                                <li>
+                                    <a class="list-row" style="grid-template-columns: 1fr auto" href="@($"topics/{Uri.EscapeDataString(t.Id)}{Query}")">
+                                        <span class="media-row">
+                                            <Thumb Url="@t.ImageUrl" Size="md" />
+                                            <span>
+                                                <span class="list-row__title">@t.Title</span>
+                                                <span class="meta" style="display:block"><TrendBadge Trend="t.Trend" /> · @Fmt.Publications(t.ArticleCount)</span>
+                                            </span>
+                                        </span>
+                                        <Sparkline Values="t.Sparkline" Up="true" />
+                                    </a>
+                                </li>
+                            }
+                        </ol>
+                    }
+                    @if (_model.FadingCount > 0)
+                    {
+                        <p style="margin-top:var(--s3)"><a class="section__link" href="@($"topics?status=fading{Amp}")">Згасають: @_model.FadingCount →</a></p>
+                    }
+                </aside>
+            </div>
+
+            <section class="section" aria-labelledby="latest-title">
+                <div class="section__head">
+                    <h2 id="latest-title">Останні події</h2>
+                    <a class="section__link" href="@($"topics{Query}")">Усі теми →</a>
+                </div>
+                <ol class="list">
+                    @foreach (var e in _model.LatestEvents)
+                    {
+                        <li>
+                            <a class="list-row list-row--media" href="@($"events/{Uri.EscapeDataString(e.Id)}")">
+                                <span class="list-row__time">@Fmt.Time(e.At)</span>
+                                <Thumb Url="@e.ImageUrl" />
+                                <span class="list-row__title">@e.Title</span>
+                                <span class="list-row__aside"><span class="only-mobile">@Fmt.Time(e.At) · </span>@(e.TopicTitle ?? "Окрема новина") · @Fmt.Sources(e.SourceCount)</span>
+                            </a>
+                        </li>
+                    }
+                </ol>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "period")] public string? PeriodCode { get; set; }
+
+    private OverviewDto? _model;
+    private Period Period => PeriodExtensions.Parse(PeriodCode);
+    private string Query => Period == Period.Day ? "" : $"?period={Period.Code()}";
+    private string Amp => Period == Period.Day ? "" : $"&period={Period.Code()}";
+
+    private string Covered(DateTimeOffset since)
+    {
+        var hours = (_model!.UpdatedAt - since).TotalHours;
+        if (hours < 24) return $"{Math.Max(1, (int)hours)} год";
+        var days = (int)Math.Round(hours / 24);
+        return $"{days} {Fmt.Plural(days, "день", "дні", "днів")}";
+    }
+
+    protected override async Task OnInitializedAsync() =>
+        _model = await Queries.GetOverviewAsync(Period, null, CancellationToken.None);
+}

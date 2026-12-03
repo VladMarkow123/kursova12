@@ -1,0 +1,26 @@
+@* Мініатюра новини: ліниве завантаження, фіксовані пропорції (без зсуву макета), без referrer до сайтів медіа.
+   Картинка декоративна (поруч завжди є заголовок), тому alt="". Бита картинка ховається, слот лишається. *@
+@if (!string.IsNullOrWhiteSpace(Url))
+{
+    <img class="thumb thumb--@Size" src="@Url" alt="" loading="@(Eager ? "eager" : "lazy")" decoding="async"
+         referrerpolicy="no-referrer" width="@W" height="@H" onerror="this.classList.add('thumb--broken')" />
+}
+else if (KeepSlot)
+{
+    <span class="thumb thumb--@Size thumb--empty" aria-hidden="true"></span>
+}
+
+@code {
+    [Parameter] public string? Url { get; set; }
+
+    /// <summary>sm — списки (64×48), md — «Зростають» (96×64), hero — сторінка події/теми (16:9).</summary>
+    [Parameter] public string Size { get; set; } = "sm";
+
+    /// <summary>Залишати порожній слот, щоб рядки списку не «стрибали».</summary>
+    [Parameter] public bool KeepSlot { get; set; } = true;
+
+    [Parameter] public bool Eager { get; set; }
+
+    private int W => Size switch { "md" => 96, "hero" => 1280, _ => 64 };
+    private int H => Size switch { "md" => 64, "hero" => 720, _ => 48 };
+}

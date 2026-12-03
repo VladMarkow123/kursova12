@@ -1,0 +1,203 @@
+# Джерела пояснювальної записки «Хроніка 2.0» в оформленні за ДСТУ 8302:2015.
+# Ключ використовується в тексті як [@Ключ]; номер присвоюється за порядком першої згадки.
+# Перевірено 28.10.2026: метадані статей звірено через Crossref (DOI) і arXiv API; електронні ресурси – відкриттям сторінок.
+# Записи з позначкою «з ФАКТУМ» перенесено з C:\Faktum-main\thesis\build\sources.yaml (перевірені там).
+
+# ---------------------------------------------------------------- агрегатори (електронні ресурси)
+GoogleFullCoverage2021: >-
+  Get the full news story with Full Coverage in Search. The Keyword : Google Blog. 08.03.2021.
+  URL: https://blog.google/products-and-platforms/products/news/get-full-news-story-full-coverage-search/
+  (дата звернення: 28.10.2026).
+
+GroundNews: >-
+  About Ground News. Ground News. URL: https://ground.news/about (дата звернення: 28.10.2026).
+
+UkrNet: >-
+  Новини : головне. UKR.NET. URL: https://www.ukr.net/news/main.html (дата звернення: 28.10.2026).
+
+# ---------------------------------------------------------------- виявлення подій і потоки новин
+Allan2002: >-
+  Topic Detection and Tracking: Event-based Information Organization / ed. by J. Allan. Boston : Springer US,
+  2002. (The Information Retrieval Series ; vol. 12). DOI: 10.1007/978-1-4615-0933-2.
+
+Allan1998: >-
+  Allan J., Papka R., Lavrenko V. On-line New Event Detection and Tracking. Proceedings of the 21st Annual
+  International ACM SIGIR Conference on Research and Development in Information Retrieval. Melbourne : ACM,
+  1998. P. 37–45. DOI: 10.1145/290941.290954.
+
+Miranda2018: >-
+  Miranda S., Znotiņš A., Cohen S. B., Barzdins G. Multilingual Clustering of Streaming News. Proceedings of
+  the 2018 Conference on Empirical Methods in Natural Language Processing. Brussels : ACL, 2018. P. 4535–4544.
+  DOI: 10.18653/v1/D18-1483.
+
+Staykovski2019: >-
+  Staykovski T., Barrón-Cedeño A., Da San Martino G., Nakov P. Dense vs. Sparse Representations for News
+  Stream Clustering. Proceedings of Text2Story – 2nd Workshop on Narrative Extraction From Texts co-located with
+  ECIR 2019. Cologne, 2019. P. 47–52. (CEUR Workshop Proceedings ; vol. 2342).
+  URL: https://ceur-ws.org/Vol-2342/paper6.pdf (дата звернення: 28.10.2026).
+
+Saravanakumar2021: >-
+  Saravanakumar K. K., Ballesteros M., Chandrasekaran M. K., McKeown K. Event-Driven News Stream Clustering
+  using Entity-Aware Contextual Embeddings. Proceedings of the 16th Conference of the European Chapter of the
+  Association for Computational Linguistics : Main Volume. 2021. P. 2330–2340. DOI: 10.18653/v1/2021.eacl-main.198.
+
+Broder1997: >-
+  Broder A. Z. On the Resemblance and Containment of Documents. Proceedings. Compression and Complexity of
+  SEQUENCES 1997. Salerno : IEEE Computer Society, 1997. P. 21–29. DOI: 10.1109/SEQUEN.1997.666900.
+
+Leskovec2020mmds: >-
+  Leskovec J., Rajaraman A., Ullman J. D. Mining of Massive Datasets. 3rd ed. Cambridge : Cambridge University
+  Press, 2020. DOI: 10.1017/9781108684163.
+
+Kleinberg2002: >-
+  Kleinberg J. Bursty and Hierarchical Structure in Streams. Proceedings of the Eighth ACM SIGKDD International
+  Conference on Knowledge Discovery and Data Mining. Edmonton : ACM, 2002. P. 91–101. DOI: 10.1145/775047.775061.
+
+# ---------------------------------------------------------------- подання тексту
+SaltonBuckley1988: >-
+  Salton G., Buckley C. Term-weighting Approaches in Automatic Text Retrieval. Information Processing &
+  Management. 1988. Vol. 24, No. 5. P. 513–523. DOI: 10.1016/0306-4573(88)90021-0.
+
+Deerwester1990: >-
+  Deerwester S., Dumais S. T., Furnas G. W., Landauer T. K., Harshman R. Indexing by Latent Semantic Analysis.
+  Journal of the American Society for Information Science. 1990. Vol. 41, No. 6. P. 391–407.
+  DOI: 10.1002/(SICI)1097-4571(199009)41:6<391::AID-ASI1>3.0.CO;2-9.
+
+Reimers2019: >-
+  Reimers N., Gurevych I. Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks. Proceedings of the
+  2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference
+  on Natural Language Processing (EMNLP-IJCNLP). Hong Kong : ACL, 2019. P. 3980–3990. DOI: 10.18653/v1/D19-1410.
+
+Wang2022e5: >-
+  Wang L., Yang N., Huang X., Jiao B., Yang L., Jiang D., Majumder R., Wei F. Text Embeddings by
+  Weakly-Supervised Contrastive Pre-training. arXiv:2212.03533. 2022.
+  URL: https://arxiv.org/abs/2212.03533 (дата звернення: 28.10.2026).
+
+# з ФАКТУМ
+Wang2024e5: >-
+  Wang L., Yang N., Huang X. et al. Multilingual E5 Text Embeddings: A Technical Report. arXiv:2402.05672.
+  2024.
+
+Muennighoff2023: >-
+  Muennighoff N., Tazi N., Magne L., Reimers N. MTEB: Massive Text Embedding Benchmark. Proceedings of the 17th
+  Conference of the European Chapter of the Association for Computational Linguistics. Dubrovnik : ACL, 2023.
+  P. 2014–2037. DOI: 10.18653/v1/2023.eacl-main.148.
+
+Petukhova2025: >-
+  Petukhova A., Matos-Carvalho J. P., Fachada N. Text Clustering with Large Language Model Embeddings.
+  International Journal of Cognitive Computing in Engineering. 2025. Vol. 6. P. 100–108. arXiv:2403.15112.
+
+Henderson2017: >-
+  Henderson M., Al-Rfou R., Strope B., Sung Y., Lukács L., Guo R., Kumar S., Miklos B., Kurzweil R. Efficient
+  Natural Language Response Suggestion for Smart Reply. arXiv:1705.00652. 2017.
+  URL: https://arxiv.org/abs/1705.00652 (дата звернення: 28.10.2026).
+
+Gururangan2020: >-
+  Gururangan S., Marasović A., Swayamdipta S., Lo K., Beltagy I., Downey D., Smith N. A. Don't Stop Pretraining:
+  Adapt Language Models to Domains and Tasks. Proceedings of the 58th Annual Meeting of the Association for
+  Computational Linguistics. 2020. P. 8342–8360. DOI: 10.18653/v1/2020.acl-main.740.
+
+Wang2022gpl: >-
+  Wang K., Thakur N., Reimers N., Gurevych I. GPL: Generative Pseudo Labeling for Unsupervised Domain Adaptation
+  of Dense Retrieval. Proceedings of the 2022 Conference of the North American Chapter of the Association for
+  Computational Linguistics: Human Language Technologies. Seattle : ACL, 2022. P. 2345–2360.
+  DOI: 10.18653/v1/2022.naacl-main.168.
+
+Jacob2018: >-
+  Jacob B., Kligys S., Chen B., Zhu M., Tang M., Howard A., Adam H., Kalenichenko D. Quantization and Training
+  of Neural Networks for Efficient Integer-Arithmetic-Only Inference. 2018 IEEE/CVF Conference on Computer Vision
+  and Pattern Recognition. Salt Lake City : IEEE, 2018. P. 2704–2713. DOI: 10.1109/CVPR.2018.00286.
+
+# ---------------------------------------------------------------- кластеризація й тематичне моделювання
+Ke2017: >-
+  Ke G., Meng Q., Finley T., Wang T., Chen W., Ma W., Ye Q., Liu T.-Y. LightGBM: A Highly Efficient Gradient
+  Boosting Decision Tree. Advances in Neural Information Processing Systems 30 (NIPS 2017). 2017. P. 3146–3154.
+
+Campello2013: >-
+  Campello R. J. G. B., Moulavi D., Sander J. Density-Based Clustering Based on Hierarchical Density Estimates.
+  Advances in Knowledge Discovery and Data Mining : PAKDD 2013. Berlin ; Heidelberg : Springer, 2013. P. 160–172.
+  (Lecture Notes in Computer Science ; vol. 7819). DOI: 10.1007/978-3-642-37456-2_14.
+
+McInnes2017hdbscan: >-
+  McInnes L., Healy J., Astels S. hdbscan: Hierarchical Density Based Clustering. The Journal of Open Source
+  Software. 2017. Vol. 2, No. 11. Art. 205. DOI: 10.21105/joss.00205.
+
+McInnes2018umap: >-
+  McInnes L., Healy J., Melville J. UMAP: Uniform Manifold Approximation and Projection for Dimension Reduction.
+  arXiv:1802.03426. 2018. URL: https://arxiv.org/abs/1802.03426 (дата звернення: 28.10.2026).
+
+Blondel2008: >-
+  Blondel V. D., Guillaume J.-L., Lambiotte R., Lefebvre E. Fast Unfolding of Communities in Large Networks.
+  Journal of Statistical Mechanics: Theory and Experiment. 2008. Vol. 2008, No. 10. Art. P10008.
+  DOI: 10.1088/1742-5468/2008/10/P10008.
+
+Traag2019: >-
+  Traag V. A., Waltman L., van Eck N. J. From Louvain to Leiden: Guaranteeing Well-Connected Communities.
+  Scientific Reports. 2019. Vol. 9. Art. 5233. DOI: 10.1038/s41598-019-41695-z.
+
+Blei2003: >-
+  Blei D. M., Ng A. Y., Jordan M. I. Latent Dirichlet Allocation. Journal of Machine Learning Research. 2003.
+  Vol. 3. P. 993–1022.
+
+Grootendorst2022: >-
+  Grootendorst M. BERTopic: Neural Topic Modeling with a Class-based TF-IDF Procedure. arXiv:2203.05794. 2022.
+  URL: https://arxiv.org/abs/2203.05794 (дата звернення: 28.10.2026).
+
+# ---------------------------------------------------------------- оцінювання
+Bagga1998: >-
+  Bagga A., Baldwin B. Algorithms for Scoring Coreference Chains. The First International Conference on
+  Language Resources and Evaluation Workshop on Linguistic Coreference. Granada, 1998. P. 563–566.
+
+Amigo2009: >-
+  Amigó E., Gonzalo J., Artiles J., Verdejo F. A Comparison of Extrinsic Clustering Evaluation Metrics Based on
+  Formal Constraints. Information Retrieval. 2009. Vol. 12, No. 4. P. 461–486. DOI: 10.1007/s10791-008-9066-8.
+
+Strehl2002: >-
+  Strehl A., Ghosh J. Cluster Ensembles – A Knowledge Reuse Framework for Combining Multiple Partitions.
+  Journal of Machine Learning Research. 2002. Vol. 3. P. 583–617.
+
+Hubert1985: >-
+  Hubert L., Arabie P. Comparing Partitions. Journal of Classification. 1985. Vol. 2, No. 1. P. 193–218.
+  DOI: 10.1007/BF01908075.
+
+# з ФАКТУМ
+Efron1979: >-
+  Efron B. Bootstrap Methods: Another Look at the Jackknife. The Annals of Statistics. 1979. Vol. 7, No. 1.
+  P. 1–26.
+
+Politis1994: >-
+  Politis D. N., Romano J. P. Large Sample Confidence Regions Based on Subsamples under Minimal Assumptions.
+  The Annals of Statistics. 1994. Vol. 22, No. 4. P. 2031–2050. DOI: 10.1214/aos/1176325770.
+
+Newman2004: >-
+  Newman M. E. J., Girvan M. Finding and Evaluating Community Structure in Networks. Physical Review E. 2004.
+  Vol. 69, No. 2. Art. 026113. DOI: 10.1103/PhysRevE.69.026113.
+
+# ---------------------------------------------------------------- архітектура (з ФАКТУМ)
+Cockburn2005: >-
+  Cockburn A. Hexagonal Architecture (Ports and Adapters). 2005. URL:
+  https://alistair.cockburn.us/hexagonal-architecture/ (дата звернення: 28.10.2026).
+
+Martin2017: >-
+  Martin R. C. Clean Architecture: A Craftsman's Guide to Software Structure and Design. Boston : Prentice
+  Hall, 2017.
+
+Gamma1994: >-
+  Gamma E., Helm R., Johnson R., Vlissides J. Design Patterns: Elements of Reusable Object-Oriented Software.
+  Reading : Addison-Wesley, 1994. 395 p.
+
+OMG_UML: >-
+  OMG Unified Modeling Language (OMG UML) : Version 2.5.1. Object Management Group, 2017.
+  URL: https://www.omg.org/spec/UML/2.5.1 (дата звернення: 28.10.2026).
+
+Cohen1960: >-
+  Cohen J. A Coefficient of Agreement for Nominal Scales. Educational and Psychological Measurement. 1960.
+  Vol. 20, No. 1. P. 37–46. DOI: 10.1177/001316446002000104.
+
+Zachary1977: >-
+  Zachary W. W. An Information Flow Model for Conflict and Fission in Small Groups. Journal of Anthropological
+  Research. 1977. Vol. 33, No. 4. P. 452–473. DOI: 10.1086/jar.33.4.3629752.
+
+Pedregosa2011: >-
+  Pedregosa F., Varoquaux G., Gramfort A. et al. Scikit-learn: Machine Learning in Python. Journal of Machine
+  Learning Research. 2011. Vol. 12. P. 2825–2830.

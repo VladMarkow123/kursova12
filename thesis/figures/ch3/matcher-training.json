@@ -1,0 +1,132 @@
+[
+  {
+    "Embedder": "tfidf-v1",
+    "Report": {
+      "Samples": 899,
+      "Positives": 58,
+      "TrainAuc": 1,
+      "ValidationAuc": 1,
+      "ValidationF1": 1,
+      "BestThreshold": 0.05,
+      "FeatureImportance": [
+        {
+          "Feature": "cos_centroid",
+          "Importance": 0.4812248154033098
+        },
+        {
+          "Feature": "dt_hours_to_first",
+          "Importance": 0.2011416672967417
+        },
+        {
+          "Feature": "cos_origin",
+          "Importance": 0.09033434669287473
+        },
+        {
+          "Feature": "same_source_in_event",
+          "Importance": 0.07551924828586125
+        },
+        {
+          "Feature": "dt_hours_to_last",
+          "Importance": 0.04280238768993607
+        },
+        {
+          "Feature": "title_token_jaccard",
+          "Importance": 0.039430591047870826
+        },
+        {
+          "Feature": "cos_max_member",
+          "Importance": 0.03817345867485982
+        },
+        {
+          "Feature": "numbers_overlap",
+          "Importance": 0.022893451652056765
+        },
+        {
+          "Feature": "event_size_log",
+          "Importance": 0.008480004573254858
+        },
+        {
+          "Feature": "entity_jaccard_per",
+          "Importance": 0
+        },
+        {
+          "Feature": "entity_jaccard_org",
+          "Importance": 0
+        },
+        {
+          "Feature": "entity_jaccard_loc",
+          "Importance": 0
+        },
+        {
+          "Feature": "event_source_count",
+          "Importance": 0
+        }
+      ]
+    }
+  },
+  {
+    "Embedder": "e5-small-int8",
+    "Report": {
+      "Samples": 899,
+      "Positives": 58,
+      "TrainAuc": 1,
+      "ValidationAuc": 1,
+      "ValidationF1": 1,
+      "BestThreshold": 0.09,
+      "FeatureImportance": [
+        {
+          "Feature": "cos_max_member",
+          "Importance": 0.2717607641923802
+        },
+        {
+          "Feature": "cos_centroid",
+          "Importance": 0.2570159442159778
+        },
+        {
+          "Feature": "cos_origin",
+          "Importance": 0.253762632169244
+        },
+        {
+          "Feature": "dt_hours_to_first",
+          "Importance": 0.13042919246770565
+        },
+        {
+          "Feature": "dt_hours_to_last",
+          "Importance": 0.037940481805853514
+        },
+        {
+          "Feature": "numbers_overlap",
+          "Importance": 0.01676600147662826
+        },
+        {
+          "Feature": "title_token_jaccard",
+          "Importance": 0.01536980843518224
+        },
+        {
+          "Feature": "entity_jaccard_org",
+          "Importance": 0.01029941529343694
+        },
+        {
+          "Feature": "event_size_log",
+          "Importance": 0.006655758425009767
+        },
+        {
+          "Feature": "entity_jaccard_per",
+          "Importance": 0
+        },
+        {
+          "Feature": "entity_jaccard_loc",
+          "Importance": 0
+        },
+        {
+          "Feature": "event_source_count",
+          "Importance": 0
+        },
+        {
+          "Feature": "same_source_in_event",
+          "Importance": 0
+        }
+      ]
+    }
+  }
+]

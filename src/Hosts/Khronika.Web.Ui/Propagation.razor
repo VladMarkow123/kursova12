@@ -1,0 +1,28 @@
+@using System.Globalization
+@* Шкала поширення: коли кожне джерело вперше написало про подію (від першоджерела). *@
+<ol class="list" aria-label="Поширення між джерелами">
+    @foreach (var p in Points)
+    {
+        <li>
+            <div class="list-row" style="grid-template-columns: minmax(120px, 200px) 1fr 140px; align-items:center">
+                <span>@p.SourceName @if (p.IsFirst) { <span class="badge" style="margin-left:6px">Перше</span> }</span>
+                <span class="sent__track" style="display:block;width:100%" aria-hidden="true">
+                    <span class="sent__dot" style="left:@Pos(p); background:@Color(p)"></span>
+                </span>
+                <span class="list-row__aside num">@(p.IsFirst ? Fmt.Time(p.At) : Fmt.Delay(p.DelayMinutes))@(p.IsReprint ? " · передрук" : "")</span>
+            </div>
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<PropagationPoint> Points { get; set; } = [];
+
+    private double MaxDelay => Math.Max(30, Points.Max(p => p.DelayMinutes));
+
+    private string Pos(PropagationPoint p) =>
+        (Math.Min(1, p.DelayMinutes / MaxDelay) * 96 + 2).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+
+    private static string Color(PropagationPoint p) =>
+        p.IsFirst ? "var(--accent)" : p.IsReprint ? "var(--text-muted)" : "var(--text)";
+}

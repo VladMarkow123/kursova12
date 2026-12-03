@@ -1,0 +1,99 @@
+@page "/lab/compare"
+@inject NewsQueries Queries
+@inject AnalysisCoordinator Coordinator
+
+<PageTitle>Порівняння конвеєрів · Хроніка</PageTitle>
+
+<div class="page">
+    <nav class="crumbs" aria-label="Шлях"><a href="lab">Лабораторія</a><span aria-hidden="true">›</span><span aria-current="page">Порівняння</span></nav>
+    <div class="page-head">
+        <h1>Порівняння</h1>
+        <form method="get" class="row" style="flex-wrap:wrap">
+            <label class="sr-only" for="pa">Конвеєр A</label>
+            <select id="pa" name="a" class="btn">@foreach (var d in Available) { <option value="@d.Id" selected="@(d.Id == A)">@d.Name</option> }</select>
+            <span class="meta">проти</span>
+            <label class="sr-only" for="pb">Конвеєр B</label>
+            <select id="pb" name="b" class="btn">@foreach (var d in Available) { <option value="@d.Id" selected="@(d.Id == B)">@d.Name</option> }</select>
+            <button class="btn btn--primary" type="submit">Порівняти</button>
+        </form>
+    </div>
+
+    @if (_a is null || _b is null)
+    {
+        <EmptyState Title="Оберіть два доступні конвеєри" Text="Порівнюються результати на тих самих поточних даних." />
+    }
+    else
+    {
+        <div class="grid">
+            @foreach (var (name, o, id) in new[] { (_nameA, _a, A), (_nameB, _b, B) })
+            {
+                <section class="col-6">
+                    <div class="section__head"><h2>@name</h2><span class="meta num">@o.Treemap.Count тем на карті</span></div>
+                    <Treemap Tiles="o.Treemap" Query="@($"?period=7d&p={id}")" />
+                    <TopicBars Tiles="o.Treemap" Query="@($"?period=7d&p={id}")" />
+                </section>
+            }
+        </div>
+
+        <section class="section" aria-labelledby="diff-title">
+            <div class="section__head">
+                <h2 id="diff-title">Розбіжності в подіях</h2>
+                <span class="meta num">A об'єднав, B розділив: @_mergedByA.Count · B об'єднав, A розділив: @_mergedByB.Count</span>
+            </div>
+            <div class="grid">
+                @foreach (var (title, pairs) in new[] { ($"Лише {_nameA} вважає однією подією", _mergedByA), ($"Лише {_nameB} вважає однією подією", _mergedByB) })
+                {
+                    <div class="col-6">
+                        <h3 class="meta" style="font-weight:500;margin-bottom:var(--s2)">@title</h3>
+                        @if (pairs.Count == 0) { <p class="meta">Немає.</p> }
+                        <ul class="list">
+                            @foreach (var (x, y) in pairs.Take(6))
+                            {
+                                <li style="padding:var(--s3) 0"><div>@x</div><div class="meta">@y</div></li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "a")] public string? A { get; set; }
+    [SupplyParameterFromQuery(Name = "b")] public string? B { get; set; }
+
+    private OverviewDto? _a, _b;
+    private string _nameA = "", _nameB = "";
+    private List<(string, string)> _mergedByA = [], _mergedByB = [];
+
+    private IEnumerable<Khronika.Application.Pipelines.PipelineDefinition> Available =>
+        Coordinator.Definitions.Where(d => Coordinator.Current?.Results.ContainsKey(d.Id) == true);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var snap = await Coordinator.EnsureBuiltAsync(CancellationToken.None);
+        var ids = Available.Select(d => d.Id).ToList();
+        A ??= ids.FirstOrDefault();
+        B ??= ids.Skip(1).FirstOrDefault() ?? A;
+        if (A is null || B is null || !snap.Results.TryGetValue(A, out var ra) || !snap.Results.TryGetValue(B, out var rb)) return;
+
+        _a = await Queries.GetOverviewAsync(Period.Week, A, CancellationToken.None);
+        _b = await Queries.GetOverviewAsync(Period.Week, B, CancellationToken.None);
+        _nameA = ra.Definition.Name;
+        _nameB = rb.Definition.Name;
+
+        var evA = ra.Events.SelectMany(e => e.Publications.Select(p => (p.Id, e.Id))).ToDictionary(x => x.Item1, x => x.Item2);
+        var evB = rb.Events.SelectMany(e => e.Publications.Select(p => (p.Id, e.Id))).ToDictionary(x => x.Item1, x => x.Item2);
+        _mergedByA = Disagreements(ra, evB);
+        _mergedByB = Disagreements(rb, evA);
+    }
+
+    /// <summary>Пари публікацій, які в «owner» в одній події, а в іншому — у різних.</summary>
+    private static List<(string, string)> Disagreements(Khronika.Application.Pipelines.PipelineResult owner, Dictionary<string, string> other) =>
+        owner.Events
+            .SelectMany(e => e.Publications.SelectMany((p, i) => e.Publications.Skip(i + 1).Select(q => (p, q))))
+            .Where(x => other.GetValueOrDefault(x.p.Id) != other.GetValueOrDefault(x.q.Id))
+            .Select(x => (x.p.Origin.Title, x.q.Origin.Title))
+            .ToList();
+}

@@ -1,0 +1,50 @@
+@rendermode InteractiveServer
+@inject ManualRefresh Refresh
+@inject AnalysisCoordinator Coordinator
+@inject NavigationManager Nav
+@implements IDisposable
+
+@* Оновлення кластерів: автоматично кожні 30 хв або кнопкою (у режимі rss — разом зі збором стрічок). *@
+<div class="refresh" aria-live="polite">
+    <button type="button" class="btn" @onclick="RunAsync" disabled="@_busy">
+        <span class="refresh__icon @(_busy ? "is-spinning" : "")" aria-hidden="true"><Icon Name="revived" /></span>
+        @(_busy ? "Оновлюється…" : "Оновити зараз")
+    </button>
+    <span class="meta">
+        @if (_message is not null) { @_message }
+        else if (Coordinator.NextScheduledAt is { } next) { <span>Автооновлення о @Fmt.Time(next)</span> }
+        else { <span>Автооновлення кожні 30 хв</span> }
+    </span>
+</div>
+
+@code {
+    private bool _busy;
+    private string? _message;
+    private Timer? _tick;
+
+    protected override void OnInitialized() =>
+        _tick = new Timer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+
+    private async Task RunAsync()
+    {
+        _busy = true;
+        _message = null;
+        try
+        {
+            var r = await Refresh.RunAsync(CancellationToken.None);
+            var fetched = r.Fetched is { } f ? $"нових записів у стрічках {f.Articles} · " : "";
+            _message = $"{fetched}видалено старших за тиждень: {r.Deleted} · {r.Topics} тем · {r.Duration.TotalSeconds:0.0} с";
+            Nav.Refresh(forceReload: true);
+        }
+        catch (Exception ex)
+        {
+            _message = "Не вдалося оновити: " + ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    public void Dispose() => _tick?.Dispose();
+}

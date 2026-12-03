@@ -1,0 +1,146 @@
+@page "/topics/{Id}"
+@inject NewsQueries Queries
+
+<PageTitle>@(_model?.Summary.Title ?? "Тема") · Хроніка</PageTitle>
+
+<div class="page">
+    @if (_model is null)
+    {
+        <EmptyState Title="Тему не знайдено" Text="Можливо, після перерахунку тема змінилась або вийшла за межі 7 днів.">
+            <a class="btn" href="topics">До списку тем</a>
+        </EmptyState>
+    }
+    else
+    {
+        var s = _model.Summary;
+        <nav class="crumbs" aria-label="Шлях">
+            <a href="@($"./{PeriodQuery}")">Огляд</a><span aria-hidden="true">›</span>
+            @if (s.ParentId is not null)
+            {
+                <a href="@($"topics/{Uri.EscapeDataString(s.ParentId)}{PeriodQuery}")">@s.ParentTitle</a><span aria-hidden="true">›</span>
+            }
+            <span aria-current="page">Тема</span>
+        </nav>
+
+        <div class="page-head" style="margin-bottom:var(--s3);align-items:flex-start">
+            <div style="flex:1;min-width:0">
+                <h1 style="max-width:860px">@s.Title</h1>
+                <p style="margin-top:var(--s2)"><TrendBadge Trend="s.Trend" /></p>
+            </div>
+            @if (s.ImageUrl is not null)
+            {
+                <div class="topic-cover"><Thumb Url="@s.ImageUrl" Size="hero" KeepSlot="false" Eager="true" /></div>
+            }
+        </div>
+        <div class="row" style="flex-wrap:wrap;gap:var(--s4);margin-bottom:var(--s5)">
+            <div class="chips" aria-label="Ключові слова">
+                @foreach (var k in s.Keywords) { <a class="chip" href="@($"search?q={Uri.EscapeDataString(k)}")">@k</a> }
+            </div>
+            <span class="meta num">@Fmt.Publications(s.ArticleCount) · @Fmt.Sources(s.SourceCount) · @Fmt.Events(_model.Events.Count)</span>
+        </div>
+
+        <section aria-labelledby="activity-title">
+            <h2 id="activity-title" class="sr-only">Активність</h2>
+            <div class="card"><AreaChart Values="_model.Hourly" Start="_model.HourlyStart" /></div>
+        </section>
+
+        @if (_model.Subtopics.Count > 0)
+        {
+            <section class="section" aria-labelledby="sub-title">
+                <div class="section__head"><h2 id="sub-title">Підтеми</h2></div>
+                <div class="chips">
+                    @foreach (var sub in _model.Subtopics)
+                    {
+                        <a class="chip" style="font-size:14px;line-height:28px;padding:0 10px" href="@($"topics/{Uri.EscapeDataString(sub.Id)}{PeriodQuery}")">
+                            @sub.Title <span class="num" style="margin-left:4px">@sub.ArticleCount</span>
+                        </a>
+                    }
+                </div>
+            </section>
+        }
+
+        <div class="grid section">
+            <section class="col-7" aria-labelledby="chrono-title">
+                <div class="section__head"><h2 id="chrono-title">Хронологія подій</h2></div>
+                <ol class="timeline">
+                    @foreach (var (e, i) in _model.Events.Select((e, i) => (e, i)))
+                    {
+                        <li class="@(i == 0 ? "is-first" : "")">
+                            <a href="@($"events/{Uri.EscapeDataString(e.Id)}{(Pipeline is null ? "" : $"?p={Pipeline}")}")">
+                                <Thumb Url="@e.ImageUrl" KeepSlot="false" />
+                                <span class="meta num">@Fmt.DayTime(e.At)</span>
+                                <div class="timeline__title">@e.Title</div>
+                                <span class="meta">@e.OriginSourceName першим · @Fmt.Sources(e.SourceCount) · @Fmt.Publications(e.ArticleCount)</span>
+                            </a>
+                        </li>
+                    }
+                </ol>
+            </section>
+
+            <aside class="col-5">
+                <section aria-labelledby="src-title">
+                    <div class="section__head"><h2 id="src-title">Джерела</h2><span class="meta">публікації · перші · тональність</span></div>
+                    <ul class="list">
+                        @foreach (var src in _model.Sources)
+                        {
+                            <li>
+                                <div class="list-row" style="grid-template-columns: 1fr 110px auto;align-items:center">
+                                    <span>
+                                        @src.SourceName
+                                        @if (src.FirstReports > 0) { <span class="badge" style="margin-left:4px" title="Повідомило першим">перше × @src.FirstReports</span> }
+                                        <span class="bar" style="display:block;margin-top:6px"><span class="bar__fill" style="display:block;width:@Share(src.Articles)"></span></span>
+                                    </span>
+                                    <SentimentScale Value="src.Sentiment" />
+                                    <span class="num list-row__aside">@src.Articles</span>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                </section>
+
+                @if (_model.Entities.Count > 0)
+                {
+                    <section class="section" aria-labelledby="ent-title">
+                        <div class="section__head"><h2 id="ent-title">Хто і де</h2></div>
+                        <div class="chips">
+                            @foreach (var ent in _model.Entities)
+                            {
+                                <a class="chip" href="@($"search?q={Uri.EscapeDataString(ent.Name)}")" title="@Fmt.Entity(ent.Type)">@ent.Name <span class="num">@ent.Count</span></a>
+                            }
+                        </div>
+                    </section>
+                }
+
+                <section class="section" aria-labelledby="tone-title">
+                    <div class="section__head"><h2 id="tone-title">Тональність</h2></div>
+                    <p class="row"><SentimentScale Value="s.Sentiment" /> <span class="meta">загалом @Fmt.Sentiment(s.Sentiment)</span></p>
+                </section>
+            </aside>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "period")] public string? PeriodCode { get; set; }
+    [SupplyParameterFromQuery(Name = "p")] public string? Pipeline { get; set; }
+
+    private TopicDetailsDto? _model;
+    private Period Period => PeriodExtensions.Parse(PeriodCode);
+    private string PeriodQuery
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (Period != Period.Day) parts.Add($"period={Period.Code()}");
+            if (Pipeline is not null) parts.Add($"p={Pipeline}");
+            return parts.Count == 0 ? "" : "?" + string.Join("&", parts);
+        }
+    }
+
+    protected override async Task OnParametersSetAsync() =>
+        _model = await Queries.GetTopicAsync(Id, Pipeline, CancellationToken.None);
+
+    private string Share(int n) =>
+        (n * 100.0 / Math.Max(1, _model!.Sources.Max(s => s.Articles))).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+}

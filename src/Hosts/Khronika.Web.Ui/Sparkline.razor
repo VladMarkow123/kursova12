@@ -1,0 +1,22 @@
+@using System.Globalization
+<svg class="spark @(Up ? "spark--up" : "")" width="@Width" height="@Height" viewBox="0 0 @Width @Height" aria-hidden="true">
+    <polyline class="line" points="@Points" />
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<double> Values { get; set; } = [];
+    [Parameter] public int Width { get; set; } = 72;
+    [Parameter] public int Height { get; set; } = 20;
+    [Parameter] public bool Up { get; set; }
+
+    private string Points
+    {
+        get
+        {
+            if (Values.Count < 2) return "";
+            var max = Math.Max(1, Values.Max());
+            return string.Join(' ', Values.Select((v, i) =>
+                string.Create(CultureInfo.InvariantCulture, $"{i * (Width - 2) / (double)(Values.Count - 1) + 1:0.#},{Height - 2 - v / max * (Height - 4):0.#}")));
+        }
+    }
+}

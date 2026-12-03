@@ -1,0 +1,115 @@
+@page "/events/{Id}"
+@inject NewsQueries Queries
+
+<PageTitle>@(_model?.Title ?? "Подія") · Хроніка</PageTitle>
+
+<div class="page">
+    @if (_model is null)
+    {
+        <EmptyState Title="Подію не знайдено" Text="Можливо, вона вийшла за межі аналізованого періоду.">
+            <a class="btn" href="./">На огляд</a>
+        </EmptyState>
+    }
+    else
+    {
+        <nav class="crumbs" aria-label="Шлях">
+            <a href="./">Огляд</a><span aria-hidden="true">›</span>
+            @if (_model.ParentTopicId is not null)
+            {
+                <a href="@($"topics/{Uri.EscapeDataString(_model.ParentTopicId)}")">@_model.ParentTopicTitle</a><span aria-hidden="true">›</span>
+            }
+            @if (_model.TopicId is not null)
+            {
+                <a href="@($"topics/{Uri.EscapeDataString(_model.TopicId)}")">@_model.TopicTitle</a><span aria-hidden="true">›</span>
+            }
+            <span aria-current="page">Подія</span>
+        </nav>
+
+        <h1 style="max-width:860px">@_model.Title</h1>
+        <p class="meta" style="margin-top:var(--s2)">
+            <span class="badge">Першоджерело</span> @_model.OriginSourceName · @Fmt.DayTime(_model.FirstAt)
+            · <span class="num">@Fmt.Publications(_model.Publications.Sum(p => 1 + p.Reprints.Count)) · @Fmt.Sources(_model.Propagation.Count)</span>
+        </p>
+        @if (_model.ImageUrl is not null)
+        {
+            <figure style="margin:var(--s5) 0 0;max-width:760px">
+                <Thumb Url="@_model.ImageUrl" Size="hero" KeepSlot="false" Eager="true" />
+                <figcaption class="meta" style="margin-top:var(--s1)">Ілюстрація: @_model.OriginSourceName</figcaption>
+            </figure>
+        }
+        @if (!string.IsNullOrWhiteSpace(_model.Lead))
+        {
+            <p style="max-width:760px;margin-top:var(--s4)">@_model.Lead</p>
+        }
+
+        <div class="grid section">
+            <div class="col-8">
+                <section aria-labelledby="spread-title">
+                    <div class="section__head">
+                        <h2 id="spread-title">Поширення</h2>
+                        <span class="meta">від першої публікації</span>
+                    </div>
+                    <Propagation Points="_model.Propagation" />
+                </section>
+
+                <section class="section" aria-labelledby="pubs-title">
+                    <div class="section__head"><h2 id="pubs-title">Публікації</h2><span class="meta">передруки згорнуто</span></div>
+                    @foreach (var pub in _model.Publications)
+                    {
+                        <article class="pub">
+                            <div class="meta">@pub.Origin.SourceName · @Fmt.DayTime(pub.Origin.PublishedAt)</div>
+                            <a class="pub__title" href="@pub.Origin.Url" target="_blank" rel="noopener noreferrer">
+                                @pub.Origin.Title <span class="sr-only">(відкриється в новій вкладці)</span>
+                            </a>
+                            @if (!string.IsNullOrWhiteSpace(pub.Origin.Lead)) { <p class="pub__lead">@pub.Origin.Lead</p> }
+                            @if (pub.Reprints.Count > 0)
+                            {
+                                <details>
+                                    <summary>+@pub.Reprints.Count @Fmt.Plural(pub.Reprints.Count, "передрук", "передруки", "передруків")</summary>
+                                    <ul class="reprints">
+                                        @foreach (var r in pub.Reprints)
+                                        {
+                                            <li class="meta"><a href="@r.Url" target="_blank" rel="noopener noreferrer">@r.SourceName</a> · @Fmt.Delay((r.PublishedAt - pub.Origin.PublishedAt).TotalMinutes)</li>
+                                        }
+                                    </ul>
+                                </details>
+                            }
+                        </article>
+                    }
+                </section>
+            </div>
+
+            <aside class="col-4">
+                @if (_model.Entities.Count > 0)
+                {
+                    <section aria-labelledby="ent-title">
+                        <div class="section__head"><h2 id="ent-title">Хто і де</h2></div>
+                        <div class="chips">
+                            @foreach (var e in _model.Entities)
+                            {
+                                <a class="chip" href="@($"search?q={Uri.EscapeDataString(e.Name)}")" title="@Fmt.Entity(e.Type)">@e.Name</a>
+                            }
+                        </div>
+                    </section>
+                }
+                <section class="section" aria-labelledby="tone-title">
+                    <div class="section__head"><h2 id="tone-title">Тональність</h2></div>
+                    <p class="row"><SentimentScale Value="_model.Sentiment" /> <span class="meta">@Fmt.Sentiment(_model.Sentiment)</span></p>
+                </section>
+                <section class="section" aria-labelledby="time-title">
+                    <div class="section__head"><h2 id="time-title">Тривалість</h2></div>
+                    <p class="meta">@Fmt.DayTime(_model.FirstAt) — @Fmt.DayTime(_model.LastAt)</p>
+                </section>
+            </aside>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "p")] public string? Pipeline { get; set; }
+    private EventDetailsDto? _model;
+
+    protected override async Task OnParametersSetAsync() =>
+        _model = await Queries.GetEventAsync(Id, Pipeline, CancellationToken.None);
+}

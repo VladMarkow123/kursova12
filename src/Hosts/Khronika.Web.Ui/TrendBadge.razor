@@ -1,0 +1,20 @@
+@* Статус тренду: завжди іконка + текст (не лише колір). *@
+<span class="trend trend--@Trend.Status.ToString().ToLowerInvariant()" title="Швидкість @Fmt.Velocity(Trend.Velocity) за 6 год · z = @Fmt.N(Trend.ZScore, 1)">
+    <Icon Name="@IconName" />
+    <span>@Fmt.TrendLabel(Trend.Status)@if (ShowVelocity && Trend.Status is TrendStatus.Rising or TrendStatus.Revived or TrendStatus.Fading) {<span class="num"> · @Fmt.Velocity(Trend.Velocity)</span>}</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public TrendState Trend { get; set; } = default!;
+    [Parameter] public bool ShowVelocity { get; set; } = true;
+
+    private string IconName => Trend.Status switch
+    {
+        TrendStatus.Rising => "up",
+        TrendStatus.Fading => "down",
+        TrendStatus.New => "new",
+        TrendStatus.Peak => "peak",
+        TrendStatus.Revived => "revived",
+        _ => "stable",
+    };
+}

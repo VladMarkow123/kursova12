@@ -1,0 +1,24 @@
+@using System.Globalization
+@* Мобільна заміна treemap (на 360 px treemap нечитабельний): список тем із часткою. *@
+<ol class="list topic-bars" aria-label="Теми за кількістю публікацій">
+    @foreach (var t in Tiles)
+    {
+        <li>
+            <a class="list-row" style="grid-template-columns: 1fr auto" href="@($"topics/{Uri.EscapeDataString(t.Id)}{Query}")">
+                <span>
+                    <span class="list-row__title">@t.Title</span>
+                    <span class="bar" style="display:block;margin-top:6px"><span class="bar__fill" style="display:block;width:@Width(t)"></span></span>
+                </span>
+                <span class="list-row__aside"><span class="num">@t.Count</span><br /><TrendBadge Trend="@(new TrendState(t.Trend, 1, 0, 0, t.Count))" ShowVelocity="false" /></span>
+            </a>
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TopicTile> Tiles { get; set; } = [];
+    [Parameter] public string Query { get; set; } = "";
+
+    private string Width(TopicTile t) =>
+        (t.Count * 100.0 / Math.Max(1, Tiles.Max(x => x.Count))).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+}

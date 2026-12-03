@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Khronika.Hosting/Khronika.Hosting.csproj" />
+    <ProjectReference Include="../Khronika.Web.Ui/Khronika.Web.Ui.csproj" />
+  </ItemGroup>
+</Project>

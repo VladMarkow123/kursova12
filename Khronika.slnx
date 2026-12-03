@@ -1,0 +1,30 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Adapters/">
+    <Project Path="src/Adapters/Khronika.Adapters.Clustering/Khronika.Adapters.Clustering.csproj" />
+    <Project Path="src/Adapters/Khronika.Adapters.Dedup/Khronika.Adapters.Dedup.csproj" />
+    <Project Path="src/Adapters/Khronika.Adapters.Feeds/Khronika.Adapters.Feeds.csproj" />
+    <Project Path="src/Adapters/Khronika.Adapters.Messaging/Khronika.Adapters.Messaging.csproj" />
+    <Project Path="src/Adapters/Khronika.Adapters.Ml.Classic/Khronika.Adapters.Ml.Classic.csproj" />
+    <Project Path="src/Adapters/Khronika.Adapters.Ml.Onnx/Khronika.Adapters.Ml.Onnx.csproj" />
+    <Project Path="src/Adapters/Khronika.Adapters.Nlp/Khronika.Adapters.Nlp.csproj" />
+    <Project Path="src/Adapters/Khronika.Adapters.Persistence.Sqlite/Khronika.Adapters.Persistence.Sqlite.csproj" />
+  </Folder>
+  <Folder Name="/src/Core/">
+    <Project Path="src/Core/Khronika.Application/Khronika.Application.csproj" />
+    <Project Path="src/Core/Khronika.Domain/Khronika.Domain.csproj" />
+  </Folder>
+  <Folder Name="/src/Hosts/">
+    <Project Path="src/Hosts/Khronika.Hosting/Khronika.Hosting.csproj" />
+    <Project Path="src/Hosts/Khronika.Lab.Cli/Khronika.Lab.Cli.csproj" />
+    <Project Path="src/Hosts/Khronika.Web.Ui/Khronika.Web.Ui.csproj" />
+    <Project Path="src/Hosts/Khronika.Web/Khronika.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Khronika.Adapters.Tests/Khronika.Adapters.Tests.csproj" />
+    <Project Path="tests/Khronika.Application.Tests/Khronika.Application.Tests.csproj" />
+    <Project Path="tests/Khronika.Architecture.Tests/Khronika.Architecture.Tests.csproj" />
+    <Project Path="tests/Khronika.Domain.Tests/Khronika.Domain.Tests.csproj" />
+    <Project Path="tests/Khronika.Web.Tests/Khronika.Web.Tests.csproj" />
+  </Folder>
+</Solution>

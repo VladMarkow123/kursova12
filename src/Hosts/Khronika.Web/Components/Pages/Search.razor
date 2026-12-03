@@ -1,0 +1,80 @@
+@page "/search"
+@inject NewsQueries Queries
+
+<PageTitle>@(string.IsNullOrWhiteSpace(Q) ? "Пошук" : $"{Q} — пошук") · Хроніка</PageTitle>
+
+<div class="page" style="max-width:960px">
+    <h1>Пошук</h1>
+    <form method="get" role="search" style="margin-top:var(--s4)">
+        <label class="sr-only" for="q-main">Що шукаємо</label>
+        <div class="search-box" style="width:100%;height:48px;display:flex">
+            <Icon Name="search" />
+            <input id="q-main" type="search" name="q" value="@Q" placeholder="Наприклад: відключення світла в столиці" autofocus style="font-size:16px" />
+        </div>
+        <p class="meta" style="margin-top:var(--s2)">Пошук за змістом, а не за точними словами: «енергетика» знайде й новини про графіки відключень.</p>
+    </form>
+
+    @if (string.IsNullOrWhiteSpace(Q))
+    {
+        <section class="section">
+            <h2 class="meta" style="font-weight:500">Спробуйте</h2>
+            <div class="chips" style="margin-top:var(--s2)">
+                @foreach (var ex in Examples) { <a class="chip" href="@($"search?q={Uri.EscapeDataString(ex)}")">@ex</a> }
+            </div>
+        </section>
+    }
+    else if (_result is { Total: 0 })
+    {
+        <div class="section">
+            <EmptyState Title="Нічого не знайдено" Text="Спробуйте інакше сформулювати запит або розширити тему." />
+        </div>
+    }
+    else if (_result is not null)
+    {
+        <p class="meta section" style="margin-top:var(--s5)">
+            @Fmt.N(_result.Total) @Fmt.Plural(_result.Total, "результат", "результати", "результатів")
+            у @_result.Groups.Count(g => g.Topic is not null) @Fmt.Plural(_result.Groups.Count(g => g.Topic is not null), "темі", "темах", "темах")
+        </p>
+        @foreach (var g in _result.Groups)
+        {
+            <section class="section" style="margin-top:var(--s5)">
+                <div class="section__head">
+                    @if (g.Topic is not null)
+                    {
+                        <h2><a href="@($"topics/{Uri.EscapeDataString(g.Topic.Id)}")">@g.Topic.Title</a></h2>
+                        <TrendBadge Trend="g.Topic.Trend" ShowVelocity="false" />
+                    }
+                    else
+                    {
+                        <h2 class="muted">Окремі новини</h2>
+                    }
+                </div>
+                <ol class="list">
+                    @foreach (var h in g.Hits.Take(6))
+                    {
+                        <li>
+                            <a class="list-row list-row--media list-row--search" href="@h.Article.Url" target="_blank" rel="noopener noreferrer">
+                                <span class="list-row__time">@Fmt.DayTime(h.Article.PublishedAt)</span>
+                                <Thumb Url="@h.Article.ImageUrl" />
+                                <span>
+                                    <span class="list-row__title">@h.Article.Title</span>
+                                    <span class="meta" style="display:block">@h.Article.SourceName</span>
+                                </span>
+                            </a>
+                        </li>
+                    }
+                </ol>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
+
+    private static readonly string[] Examples = ["енергетика", "обмін полоненими", "курс долара", "здоров'я дітей", "футбол", "Харків"];
+    private SearchResultDto? _result;
+
+    protected override async Task OnParametersSetAsync() =>
+        _result = string.IsNullOrWhiteSpace(Q) ? null : await Queries.SearchAsync(Q, null, CancellationToken.None);
+}

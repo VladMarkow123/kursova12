@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../Core/Khronika.Application/Khronika.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CodeHollow.FeedReader" />
+    <PackageReference Include="SmartReader" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
+  </ItemGroup>
+</Project>

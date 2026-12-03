@@ -1,0 +1,131 @@
+@using System.Globalization
+@* Карта тем: площа = кількість публікацій за період. Великі плитки — з фото теми (затемнення знизу,
+   білий текст), малі — монохромні: на крихітній плитці фото стає шумом. Кожна плитка — посилання. *@
+<div class="treemap-wrap">
+    <svg class="treemap" viewBox="0 0 @W @H" role="group" aria-label="Карта тем: площа відповідає кількості публікацій">
+        <defs>
+            <linearGradient id="tm-shade" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0.35" stop-color="#000" stop-opacity="0" />
+                <stop offset="1" stop-color="#000" stop-opacity="0.78" />
+            </linearGradient>
+        </defs>
+        @foreach (var (tile, rect, i) in Layout())
+        {
+            var share = Total == 0 ? 0 : tile.Count / (double)Total;
+            var shade = share >= 0.18 ? "tile--w4" : share >= 0.09 ? "tile--w3" : share >= 0.04 ? "tile--w2" : "tile--l0";
+            var hasChildren = tile.Children.Count >= 2 && rect.W > 220 && rect.H > 150;
+            var photo = !hasChildren && HasRoomForPhoto(tile, rect);
+            <g class="tile @shade @(photo ? "tile--photo" : "")">
+                <a href="@Href(tile)" aria-label="@($"{tile.Title}: {Fmt.Publications(tile.Count)}, {Fmt.TrendLabel(tile.Trend).ToLowerInvariant()}")">
+                    <title>@tile.Title — @Fmt.Publications(tile.Count) · @Fmt.TrendLabel(tile.Trend)</title>
+                    <rect class="tile__bg" x="@F(rect.X)" y="@F(rect.Y)" width="@F(rect.W)" height="@F(rect.H)" />
+                    @if (photo)
+                    {
+                        @Photo(tile.ImageUrl!, rect, $"tm-{i}")
+                        @Label(tile, rect, 16, "tile__title", onPhoto: true)
+                    }
+                    else if (hasChildren)
+                    {
+                        @Svg.Text("tile__head", rect.X + 12, rect.Y + 20, TreemapLayout.Fit(tile.Title, rect.W - 70, 12))
+                        @Svg.Text("tile__num", rect.X + rect.W - 12, rect.Y + 20, tile.Count.ToString(CultureInfo.InvariantCulture), "end")
+                    }
+                    else
+                    {
+                        @Label(tile, rect, 16, "tile__title", onPhoto: false)
+                    }
+                </a>
+                @if (hasChildren)
+                {
+                    var inner = new Rect(rect.X + 4, rect.Y + 30, rect.W - 8, rect.H - 34);
+                    var childRects = TreemapLayout.Squarify(tile.Children.Select(c => (double)c.Count).ToList(), inner);
+                    for (var c = 0; c < tile.Children.Count; c++)
+                    {
+                        var child = tile.Children[c];
+                        var cr = childRects[c];
+                        var childPhoto = HasRoomForPhoto(child, cr);
+                        <g class="tile tile--l1 @(childPhoto ? "tile--photo" : "")">
+                            <a href="@Href(child)" aria-label="@($"{child.Title}: {Fmt.Publications(child.Count)}")">
+                                <title>@child.Title — @Fmt.Publications(child.Count)</title>
+                                <rect class="tile__bg" x="@F(cr.X)" y="@F(cr.Y)" width="@F(cr.W)" height="@F(cr.H)" />
+                                @if (childPhoto)
+                                {
+                                    @Photo(child.ImageUrl!, cr, $"tm-{i}-{c}")
+                                }
+                                @Label(child, cr, 14, "tile__sub", onPhoto: childPhoto)
+                            </a>
+                        </g>
+                    }
+                }
+            </g>
+        }
+    </svg>
+</div>
+
+@code {
+    private const double W = 1000;
+    private const double H = 540;
+    private const double PhotoMinW = 150;
+    private const double PhotoMinH = 110;
+
+    [Parameter, EditorRequired] public IReadOnlyList<TopicTile> Tiles { get; set; } = [];
+    [Parameter] public string Query { get; set; } = "";
+
+    private int Total => Tiles.Sum(t => t.Count);
+
+    private IEnumerable<(TopicTile, Rect, int)> Layout()
+    {
+        var rects = TreemapLayout.Squarify(Tiles.Select(t => (double)t.Count).ToList(), new Rect(0, 0, W, H));
+        return Tiles.Select((t, i) => (t, rects[i], i));
+    }
+
+    private static bool HasRoomForPhoto(TopicTile t, Rect r) =>
+        !string.IsNullOrWhiteSpace(t.ImageUrl) && r.W >= PhotoMinW && r.H >= PhotoMinH;
+
+    private string Href(TopicTile t) => $"topics/{Uri.EscapeDataString(t.Id)}{Query}";
+
+    private static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+
+    /// <summary>Фото, обрізане по плитці (slice), + градієнт для читабельності білого тексту.</summary>
+    private static RenderFragment Photo(string url, Rect r, string clipId) => __builder =>
+    {
+        var inner = r.Inset(1);
+        <clipPath id="@clipId"><rect x="@F(inner.X)" y="@F(inner.Y)" width="@F(inner.W)" height="@F(inner.H)" /></clipPath>
+        <image class="tile__img" href="@url" x="@F(inner.X)" y="@F(inner.Y)" width="@F(inner.W)" height="@F(inner.H)"
+               preserveAspectRatio="xMidYMid slice" clip-path="@($"url(#{clipId})")" />
+        <rect class="tile__shade" x="@F(inner.X)" y="@F(inner.Y)" width="@F(inner.W)" height="@F(inner.H)" fill="url(#tm-shade)" />
+    };
+
+    /// <summary>Підпис плитки: на фото — внизу, білим; без фото — зверху.</summary>
+    private RenderFragment Label(TopicTile tile, Rect r, double size, string css, bool onPhoto) => __builder =>
+    {
+        if (r.W < 54 || r.H < 26) return;
+        var lineH = size * 1.3;
+        var maxLines = (int)Math.Max(0, Math.Min(3, (r.H - 30) / lineH));
+        var lines = maxLines > 0 ? TreemapLayout.Wrap(tile.Title, r.W - 20, size, maxLines) : [];
+        var cls = onPhoto ? css + " on-photo" : css;
+        var numCls = onPhoto ? "tile__num on-photo" : "tile__num";
+        var count = tile.Count.ToString(CultureInfo.InvariantCulture);
+
+        if (onPhoto)
+        {
+            // знизу вгору: число, потім рядки назви
+            var y = r.Y + r.H - 12;
+            @Svg.Text(numCls, r.X + 10, y, count)
+            y -= lineH + 2;
+            for (var k = lines.Count - 1; k >= 0; k--)
+            {
+                @Svg.Text(cls, r.X + 10, y, lines[k])
+                y -= lineH;
+            }
+            return;
+        }
+
+        var top = r.Y + 10 + size;
+        foreach (var line in lines)
+        {
+            @Svg.Text(cls, r.X + 10, top, line)
+            top += lineH;
+        }
+        @Svg.Text(numCls, r.X + 10, lines.Count == 0 ? r.Y + 18 : top + 2, count)
+    };
+}

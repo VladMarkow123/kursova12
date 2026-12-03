@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Core/Khronika.Application/Khronika.Application.csproj" />
+    <ProjectReference Include="../../Adapters/Khronika.Adapters.Feeds/Khronika.Adapters.Feeds.csproj" />
+    <ProjectReference Include="../../Adapters/Khronika.Adapters.Dedup/Khronika.Adapters.Dedup.csproj" />
+    <ProjectReference Include="../../Adapters/Khronika.Adapters.Persistence.Sqlite/Khronika.Adapters.Persistence.Sqlite.csproj" />
+    <ProjectReference Include="../../Adapters/Khronika.Adapters.Messaging/Khronika.Adapters.Messaging.csproj" />
+    <ProjectReference Include="../../Adapters/Khronika.Adapters.Ml.Onnx/Khronika.Adapters.Ml.Onnx.csproj" />
+    <ProjectReference Include="../../Adapters/Khronika.Adapters.Ml.Classic/Khronika.Adapters.Ml.Classic.csproj" />
+    <ProjectReference Include="../../Adapters/Khronika.Adapters.Clustering/Khronika.Adapters.Clustering.csproj" />
+    <ProjectReference Include="../../Adapters/Khronika.Adapters.Nlp/Khronika.Adapters.Nlp.csproj" />
+  </ItemGroup>
+</Project>
